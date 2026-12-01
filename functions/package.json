@@ -3,7 +3,7 @@
   "description": "Cloud Functions for daumis-debt: push notifications to the partner when expenses, payments, and duels happen.",
   "private": true,
   "engines": {
-    "node": "20"
+    "node": "22"
   },
   "main": "index.js",
   "scripts": {

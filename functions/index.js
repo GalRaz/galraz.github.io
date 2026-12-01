@@ -4,15 +4,16 @@
  * Phase 2: notify the partner when a new expense is created. Subsequent
  * phases will add settle-up payments, duel plays, and a weekly duel reminder.
  *
- * Runtime: Node 20, Gen 2 Firestore trigger.
+ * Runtime: Node 22, Gen 2 Firestore trigger.
  */
 
 const { initializeApp } = require('firebase-admin/app');
-const { getFirestore } = require('firebase-admin/firestore');
+const { getFirestore, FieldValue } = require('firebase-admin/firestore');
 const { getMessaging } = require('firebase-admin/messaging');
-const { onDocumentCreated } = require('firebase-functions/v2/firestore');
+const { onDocumentCreated, onDocumentWritten } = require('firebase-functions/v2/firestore');
 const { onSchedule } = require('firebase-functions/v2/scheduler');
 const { setGlobalOptions, logger } = require('firebase-functions/v2');
+const advent = require('./advent-nudge');
 
 setGlobalOptions({
   // Tight cap so a runaway loop can't fan out billable invocations. The app
@@ -292,6 +293,81 @@ exports.weeklyDuelReminder = onSchedule({
   }
 
   logger.info('weeklyDuelReminder: done', { week, year, pinged });
+});
+
+// ---------------------------------------------------------------------------
+// Advent calendar (Dec 2026): tell the recipient when today's door is waiting.
+//
+// Two triggers, one rule (advent-nudge.js): at most one push per door, only
+// for today's door, only if it is written and unopened, and never between
+// midnight and 08:00 UTC+9.
+//   - adventDailyNudge: 08:00 Asia/Seoul, Dec 1–24. The normal case: the door
+//     was written ahead and unlocked overnight.
+//   - adventDoorWritten: the author saved today's door late, after 08:00.
+// `notifiedAt` on the door doc is the once-only marker; setting it re-fires
+// adventDoorWritten, which then sees the marker and stops.
+// ---------------------------------------------------------------------------
+async function findAdventRecipient() {
+  const snap = await getFirestore().collection('users').get();
+  for (const doc of snap.docs) {
+    const data = doc.data();
+    if (data.email && data.email !== advent.AUTHOR_EMAIL) {
+      return { uid: doc.id, token: data.fcmToken || null };
+    }
+  }
+  return null;
+}
+
+async function nudgeAdventDoor(day, source) {
+  const db = getFirestore();
+  const ref = db.collection('advent').doc(advent.doorIdFor(day));
+  const now = new Date();
+
+  const first = await ref.get();
+  if (!first.exists || !advent.shouldNudge({ door: first.data(), day, now })) {
+    logger.info('advent: nothing to announce', { day, source });
+    return;
+  }
+  const recipient = await findAdventRecipient();
+  if (!recipient || !recipient.token) {
+    // Leave the door unmarked so a later run can still announce it.
+    logger.info('advent: recipient has no push token, skipping', { day, source });
+    return;
+  }
+
+  // Claim the door inside a transaction so the schedule and the write
+  // trigger can never both send.
+  const claimed = await db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists || !advent.shouldNudge({ door: snap.data(), day, now })) return false;
+    tx.update(ref, { notifiedAt: FieldValue.serverTimestamp() });
+    return true;
+  });
+  if (!claimed) return;
+
+  await sendPushToUid(recipient.uid, recipient.token, withWebPushDefaults({
+    data: advent.nudgePayload(day),
+  }));
+  logger.info('advent: door announced', { day, source });
+}
+
+exports.adventDailyNudge = onSchedule({
+  schedule: '0 8 1-24 12 *',
+  timeZone: 'Asia/Seoul',
+  region: 'us-central1',
+}, async () => {
+  const day = advent.todayDoor(new Date());
+  if (!day) {
+    logger.info('adventDailyNudge: outside Dec 1–24, 2026');
+    return;
+  }
+  await nudgeAdventDoor(day, 'schedule');
+});
+
+exports.adventDoorWritten = onDocumentWritten('advent/{doorId}', async (event) => {
+  const day = advent.dayFromDoorId(event.params.doorId);
+  if (!day || !event.data?.after?.exists) return;
+  await nudgeAdventDoor(day, 'write');
 });
 
 // ---------------------------------------------------------------------------
