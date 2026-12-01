@@ -1,0 +1,177 @@
+// Advent calendar — pure logic (no DOM, no Firebase), so it runs under node.
+// Tests: node js/advent-logic.test.mjs
+
+export const ADVENT_YEAR = 2026;
+// Doors unlock at local midnight in UTC+9 (Japan / Korea).
+export const UNLOCK_OFFSET_HOURS = 9;
+export const AUTHOR_EMAIL = 'galraz@gmail.com';
+// Firestore caps a document at 1 MiB; keep the photo data URL well under it.
+export const MAX_PHOTO_CHARS = 900000;
+
+const DAY_MS = 86400000;
+// The dashboard card disappears after Jan 6; the calendar stays in Settings.
+const CARD_HIDE_AT = Date.UTC(ADVENT_YEAR + 1, 0, 7) - UNLOCK_OFFSET_HOURS * 3600000;
+
+// The calendar face: [day, column, row, width, height, shape].
+// Fixed layout on a 4x8 grid, numbers shuffled like a paper calendar.
+export const SLOTS = [
+  [7, 1, 1, 2, 1, 'pill'], [15, 3, 1, 1, 1, 'round'], [2, 4, 1, 1, 2, 'arch'],
+  [20, 1, 2, 1, 1, 'sq'], [11, 2, 2, 1, 1, 'arch'], [4, 3, 2, 1, 1, 'sq'],
+  [18, 1, 3, 1, 1, 'round'], [9, 2, 3, 1, 1, 'sq'], [13, 3, 3, 2, 1, 'sq'],
+  [5, 1, 4, 1, 1, 'arch'], [24, 2, 4, 2, 2, 'arch'], [22, 4, 4, 1, 1, 'round'],
+  [16, 1, 5, 1, 2, 'arch'], [1, 4, 5, 1, 1, 'sq'],
+  [8, 2, 6, 1, 1, 'round'], [21, 3, 6, 1, 1, 'arch'], [12, 4, 6, 1, 1, 'sq'],
+  [3, 1, 7, 1, 1, 'sq'], [17, 2, 7, 1, 1, 'arch'], [6, 3, 7, 2, 1, 'pill'],
+  [23, 1, 8, 1, 1, 'round'], [10, 2, 8, 1, 1, 'sq'], [19, 3, 8, 1, 1, 'arch'], [14, 4, 8, 1, 1, 'round'],
+];
+
+export function doorId(day) {
+  return `${ADVENT_YEAR}-12-${String(day).padStart(2, '0')}`;
+}
+
+/** The instant door `day` unlocks. */
+export function unlockDate(day) {
+  return new Date(Date.UTC(ADVENT_YEAR, 11, day) - UNLOCK_OFFSET_HOURS * 3600000);
+}
+
+/** How many doors have unlocked by `now`: 0 before Dec 1, capped at 24. */
+export function unlockedCount(now) {
+  const n = Math.floor((now.getTime() - unlockDate(1).getTime()) / DAY_MS) + 1;
+  return Math.max(0, Math.min(24, n));
+}
+
+const hasContent = (door) => !!(door && door.text);
+
+/**
+ * Recipient: 'locked' | 'ready' | 'opened'.
+ * Author:    'empty' | 'set' | 'live' | 'seen' | 'used'.
+ *
+ * The recipient must not be able to tell which doors have been written, so a
+ * door with nothing behind it yet looks exactly like one that hasn't unlocked:
+ * shut, with a "be patient" line when tapped.
+ *
+ * `denied` means the server refused the read (e.g. the device clock is ahead):
+ * the server is the authority, so the door is locked.
+ */
+export function doorState({ day, now, door, isAuthor, denied = false }) {
+  const unlocked = day <= unlockedCount(now);
+  if (isAuthor) {
+    if (!hasContent(door)) return 'empty';
+    if (!unlocked) return 'set';
+    if (door.redeemedAt) return 'used';
+    if (door.openedAt) return 'seen';
+    return 'live';
+  }
+  if (denied || !unlocked || !hasContent(door)) return 'locked';
+  return door.openedAt ? 'opened' : 'ready';
+}
+
+// What a shut door says when she taps it. Deliberately the same for "not
+// today yet" and "not written yet".
+export const PATIENCE = [
+  'Be patient! 😌',
+  'Patience, my love.',
+  'Not yet. Good things take time.',
+  'No peeking! 🙈',
+  'Soon. Very soon.',
+  'Nice try. Come back later 😏',
+  'This one is still wrapped 🎁',
+  'Almost… but not today.',
+];
+
+/** Index of the next line to show: random (`r` in [0, 1)), never the one she just saw. */
+export function nextPatience(prev, r) {
+  const n = PATIENCE.length;
+  if (prev < 0 || prev >= n) return Math.min(n - 1, Math.floor(r * n));
+  const i = Math.min(n - 2, Math.floor(r * (n - 1)));
+  return i >= prev ? i + 1 : i;
+}
+
+/**
+ * Whether the calendar's entry point (the header button) is shown at all:
+ * Dec 1 – Jan 6 for the recipient, and ahead of Dec 1 for the author, who
+ * needs to get in to write. Afterwards the calendar lives on in Settings.
+ */
+export function entryVisible({ now, isAuthor }) {
+  if (now.getTime() >= CARD_HIDE_AT) return false;
+  return isAuthor || unlockedCount(now) > 0;
+}
+
+/**
+ * Copy for the dashboard card, or null when there is nothing to announce.
+ * The card is news, not a fixture: it shows when a door is waiting to be
+ * opened (recipient) or still needs writing (author), and otherwise stays
+ * out of the way — the header button is the permanent way in.
+ *
+ * `doors` is a Map<day, door>. `blocked` holds days whose read was refused or
+ * failed; we know nothing about those, so they are never announced.
+ */
+export function cardCopy({ now, doors, isAuthor, authorName, blocked = new Set() }) {
+  if (!entryVisible({ now, isAuthor })) return null;
+  const count = unlockedCount(now);
+  const name = authorName || 'Your person';
+
+  if (!isAuthor) {
+    // Newest unlocked door that has something in it and hasn't been opened.
+    for (let d = count; d >= 1; d--) {
+      if (blocked.has(d)) continue;
+      const door = doors.get(d);
+      if (hasContent(door) && !door.openedAt) {
+        return { day: d, line: `Door ${d} is waiting for you`, sub: `A little something from ${name}`, cta: 'Open', ready: true };
+      }
+    }
+    return null;
+  }
+
+  if (count === 0) {
+    return hasContent(doors.get(1))
+      ? null
+      : { day: 1, line: 'Door 1 is empty', sub: 'It opens on Dec 1 — write it before midnight', cta: 'Write', ready: true };
+  }
+  const today = doors.get(count);
+  if (!hasContent(today)) {
+    return { day: count, line: `Door ${count} is empty`, sub: 'It stays shut until you write it', cta: 'Write', ready: true };
+  }
+  if (count < 24 && !hasContent(doors.get(count + 1))) {
+    const status = today.openedAt ? `Door ${count} was opened ✓` : `Door ${count} is live · not opened yet`;
+    return { day: count + 1, line: 'Tomorrow’s door is empty', sub: status, cta: 'Write', ready: false };
+  }
+  return null;
+}
+
+/**
+ * Re-apply stamps this device set itself ("she opened it", "she redeemed it")
+ * onto freshly loaded doors. A reload can race the write — a pending server
+ * timestamp reads back as null — and must not snap an opened door shut.
+ * Server values win as soon as they exist. Mutates and returns `doors`.
+ */
+export function applyLocalStamps(doors, local) {
+  for (const [day, stamps] of local) {
+    const door = doors.get(day);
+    if (!door) continue;
+    if (!door.openedAt && stamps.openedAt) door.openedAt = stamps.openedAt;
+    if (!door.redeemedAt && stamps.redeemedAt) door.redeemedAt = stamps.redeemedAt;
+  }
+  return doors;
+}
+
+/**
+ * True when `day` has unlocked since the doors were last loaded (the screen
+ * was left open over midnight): what we hold for it is stale, so fetch before
+ * deciding whether it is ready or still shut.
+ */
+export function needsReload({ day, loadedCount, now }) {
+  return day > loadedCount && day <= unlockedCount(now);
+}
+
+/** Scale (w, h) so the long edge is at most `max`. Never upscales. */
+export function fitWithin(w, h, max) {
+  const scale = Math.min(1, max / Math.max(w, h));
+  return { w: Math.round(w * scale), h: Math.round(h * scale) };
+}
+
+export function escapeHtml(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
+    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+  ));
+}

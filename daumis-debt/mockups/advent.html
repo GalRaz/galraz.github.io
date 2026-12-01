@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Advent Calendar — Mockup</title>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Righteous&display=swap">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    :root {
+      --bg: #fdf6e9;
+      --surface: #ffffff;
+      --surface-2: #f6ecd8;
+      --surface-3: #eadfc4;
+      --accent: #12a4b4;
+      --text: #26221f;
+      --text-muted: #8a7f6f;
+      --ink: #26221f;
+      --coral: #ff6b57;
+      --sunny: #ffc63f;
+      --mint: #8fe3a8;
+      --lavender: #c9b8ff;
+      --pine: #17443c;
+      --pine-2: #1e574c;
+      --font-round: ui-rounded, 'SF Pro Rounded', 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', 'Segoe UI', system-ui, sans-serif;
+      --font-title: 'Righteous', var(--font-round);
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, sans-serif;
+      background: #e9e2d2;
+      color: var(--text);
+      min-height: 100dvh;
+      -webkit-font-smoothing: antialiased;
+      display: flex; flex-direction: column; align-items: center;
+      padding: 16px 16px 40px;
+    }
+    button { font: inherit; color: inherit; cursor: pointer; }
+
+    /* ---------- Mockup controls (not part of the app) ---------- */
+    .controls {
+      width: 100%; max-width: 390px;
+      display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center;
+      font-size: 0.78rem; color: #6d6455; margin-bottom: 12px;
+    }
+    .controls b { font-weight: 700; color: var(--ink); }
+    .seg { display: inline-flex; border: 2px solid var(--ink); border-radius: 999px; overflow: hidden; background: #fff; }
+    .seg button { border: 0; background: transparent; padding: 5px 12px; font-weight: 700; font-size: 0.78rem; }
+    .seg button.on { background: var(--ink); color: #fff; }
+    .stepper { display: inline-flex; align-items: center; gap: 6px; }
+    .stepper button {
+      width: 26px; height: 26px; border-radius: 50%;
+      border: 2px solid var(--ink); background: #fff; font-weight: 800; line-height: 1;
+    }
+    .stepper span { min-width: 52px; text-align: center; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+
+    /* ---------- Phone frame ---------- */
+    .phone {
+      position: relative;
+      width: 100%; max-width: 390px; height: 780px;
+      background: var(--bg);
+      border: 3px solid var(--ink); border-radius: 36px;
+      box-shadow: 6px 6px 0 var(--ink);
+      overflow: clip;
+    }
+    .screen { position: absolute; inset: 0; overflow-y: auto; display: none; }
+    .screen.on { display: block; }
+
+    /* ---------- Home (dashboard stub) ---------- */
+    #home { padding: 22px 18px; }
+    .dash-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+    .app-title { font-family: var(--font-title); font-size: 1.45rem; text-transform: uppercase; letter-spacing: 1.5px; font-weight: 400; }
+    .icon-btn {
+      width: 38px; height: 38px; border-radius: 50%;
+      background: #fff; border: 2px solid var(--ink); box-shadow: 2px 2px 0 var(--ink);
+      display: grid; place-items: center; font-size: 1rem;
+    }
+    .balance {
+      background: var(--accent); color: #fff;
+      border: 2.5px solid var(--ink); border-radius: 20px; box-shadow: 4px 4px 0 var(--ink);
+      padding: 20px; text-align: center; margin-bottom: 16px;
+    }
+    .balance small { opacity: 0.85; font-size: 0.82rem; }
+    .balance p { font-family: var(--font-round); font-size: 2.1rem; font-weight: 800; letter-spacing: -0.5px; }
+
+    .adv-card {
+      position: relative; width: 100%; text-align: left;
+      display: flex; align-items: center; gap: 14px;
+      background: var(--pine); color: #fdf6e9;
+      border: 2.5px solid var(--ink); border-radius: 20px; box-shadow: 4px 4px 0 var(--ink);
+      padding: 14px 16px; margin-bottom: 18px; overflow: hidden;
+      transition: transform 0.1s, box-shadow 0.1s;
+    }
+    .adv-card:active { transform: translate(4px, 4px); box-shadow: 0 0 0 var(--ink); }
+    .adv-card::before {
+      content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0.5;
+      background-image:
+        radial-gradient(circle, #fff 1.2px, transparent 1.6px),
+        radial-gradient(circle, #fff 1px, transparent 1.4px);
+      background-size: 46px 38px, 31px 44px;
+      background-position: 6px 4px, 20px 22px;
+    }
+    .adv-mini {
+      position: relative; flex: none; width: 54px; height: 62px;
+      background: var(--coral); border: 2.5px solid var(--ink); border-radius: 12px;
+      display: grid; place-items: center;
+      font-family: var(--font-title); font-size: 1.55rem; color: #fff;
+      box-shadow: 3px 3px 0 var(--ink);
+    }
+    .adv-mini.ready { animation: wiggle 2.4s ease-in-out infinite; }
+    .adv-copy { position: relative; flex: 1; min-width: 0; }
+    .adv-eyebrow { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 1.6px; font-weight: 700; color: var(--sunny); }
+    .adv-line { font-family: var(--font-round); font-weight: 800; font-size: 1.05rem; line-height: 1.25; margin-top: 2px; }
+    .adv-sub { font-size: 0.78rem; opacity: 0.8; margin-top: 2px; }
+    .adv-go {
+      position: relative; flex: none;
+      background: var(--sunny); color: var(--ink);
+      border: 2px solid var(--ink); border-radius: 999px;
+      padding: 6px 12px; font-weight: 800; font-size: 0.8rem;
+    }
+
+    .hist { list-style: none; display: grid; gap: 10px; }
+    .hist li {
+      background: #fff; border: 2px solid var(--ink); border-radius: 14px;
+      padding: 12px 14px; display: flex; justify-content: space-between; font-size: 0.9rem;
+    }
+    .hist span:last-child { font-weight: 700; }
+
+    /* ---------- Calendar screen ---------- */
+    #cal { background: var(--pine); color: #fdf6e9; }
+    #cal::before {
+      content: ''; position: absolute; left: 0; right: 0; top: 0; height: 1200px; pointer-events: none; opacity: 0.35;
+      background-image:
+        radial-gradient(circle, #fff 1.4px, transparent 1.8px),
+        radial-gradient(circle, #fff 1px, transparent 1.4px),
+        radial-gradient(circle, #fff 2px, transparent 2.4px);
+      background-size: 70px 90px, 43px 61px, 131px 149px;
+      animation: snow 14s linear infinite;
+    }
+    .cal-head { position: relative; display: flex; align-items: center; gap: 12px; padding: 20px 18px 6px; }
+    .cal-title { font-family: var(--font-title); font-size: 1.5rem; text-transform: uppercase; letter-spacing: 2px; font-weight: 400; }
+    .cal-sub { position: relative; padding: 0 18px 14px; font-size: 0.86rem; opacity: 0.85; }
+    .cal-sub b { color: var(--sunny); font-weight: 700; }
+
+    /* A string of lights under the header */
+    .lights {
+      position: relative; height: 20px; margin: 0 0 10px;
+      background:
+        linear-gradient(rgba(253, 246, 233, 0.35), rgba(253, 246, 233, 0.35)) 0 3px / 100% 1.5px no-repeat,
+        radial-gradient(circle at 50% 55%, var(--coral) 4px, transparent 5px) 0 0 / 78px 20px,
+        radial-gradient(circle at 50% 55%, var(--sunny) 4px, transparent 5px) 26px 3px / 78px 20px,
+        radial-gradient(circle at 50% 55%, var(--mint) 4px, transparent 5px) 52px 0 / 78px 20px;
+    }
+
+    /* One big calendar: doors of different sizes and shapes, numbers shuffled like the real thing */
+    .grid {
+      position: relative; display: grid;
+      grid-template-columns: repeat(4, 1fr); grid-auto-rows: 72px;
+      gap: 12px; padding: 4px 18px 28px;
+    }
+    .door {
+      position: relative;
+      background: #0f322c; border: 2.5px solid var(--ink); border-radius: var(--r, 14px);
+      box-shadow: 3px 3px 0 var(--ink);
+      perspective: 500px; padding: 0;
+    }
+    .door.arch { --r: 50% 50% 12px 12px / 40% 40% 12px 12px; }
+    .door.tall.arch { --r: 50% 50% 12px 12px / 24% 24% 12px 12px; }
+    .door.round { --r: 50%; aspect-ratio: 1; height: 100%; justify-self: center; }
+    .door.pill { --r: 999px; }
+    .door.round .badge, .door.pill .badge { top: -4px; left: -2px; }
+    .door.round .tick { right: -6px; bottom: -2px; }
+    .door.big .flap { font-size: 3rem; }
+    .door.big .door-inner { font-size: 3.4rem; }
+    .door.big .flap::before {
+      content: '★'; position: absolute; top: 14%; left: 0; right: 0; text-align: center;
+      font-size: 1.1rem; line-height: 1; color: var(--coral);
+    }
+    .door.big.ready .flap::before { content: 'open me'; top: auto; color: inherit; }
+    /* door fronts: stripes, dots, panels */
+    .p1 .flap { background-image: repeating-linear-gradient(135deg, rgba(38, 34, 31, 0.11) 0 6px, transparent 6px 15px); }
+    .p2 .flap { background-image: radial-gradient(rgba(38, 34, 31, 0.17) 2px, transparent 2.6px); background-size: 13px 13px; }
+    .p3 .flap { box-shadow: inset 0 0 0 5px rgba(255, 255, 255, 0.28), inset 0 0 0 7px rgba(38, 34, 31, 0.28); }
+    .door-inner {
+      position: absolute; inset: 0; border-radius: inherit; overflow: hidden;
+      display: grid; place-items: center; font-size: 1.7rem;
+    }
+    .flap {
+      position: absolute; inset: 0; border-radius: inherit;
+      display: grid; place-items: center;
+      font-family: var(--font-title); font-size: 1.6rem; color: var(--ink);
+      transform-origin: left center; backface-visibility: hidden;
+      transition: transform 0.6s cubic-bezier(.5, 0, .2, 1);
+    }
+    .door.opening .flap { transform: rotateY(-112deg); }
+    .flap::after {
+      content: ''; position: absolute; right: 9px; top: 50%; width: 6px; height: 6px; margin-top: -3px;
+      border-radius: 50%; background: var(--ink); opacity: 0.55;
+    }
+    .c0 .flap { background: var(--coral); color: #fff; }
+    .c1 .flap { background: var(--sunny); }
+    .c2 .flap { background: var(--mint); }
+    .c3 .flap { background: var(--lavender); }
+    .c4 .flap { background: #fdf6e9; }
+    .c5 .flap { background: var(--accent); color: #fff; }
+
+    /* locked: future doors — clearly shut, but still pretty */
+    .door.locked { cursor: default; }
+    .door.nudge { animation: nudge 0.35s; }
+
+    /* ready: today's door */
+    .door.ready { animation: wiggle 2.4s ease-in-out infinite; box-shadow: 3px 3px 0 var(--ink), 0 0 0 4px rgba(255, 198, 63, 0.55); }
+    .door.ready .flap::before {
+      content: 'open me'; position: absolute; bottom: 7px; left: 0; right: 0; text-align: center;
+      font: 800 0.56rem var(--font-round); text-transform: uppercase; letter-spacing: 1px; opacity: 0.8;
+    }
+
+    /* opened: thumbnail with number badge */
+    .door.opened .flap, .door.soon .flap, .door.author .flap { display: none; }
+    .badge {
+      position: absolute; top: -8px; left: -8px; z-index: 2;
+      min-width: 26px; height: 26px; padding: 0 6px; border-radius: 999px;
+      background: #fdf6e9; color: var(--ink); border: 2px solid var(--ink);
+      font: 400 0.82rem var(--font-title); display: grid; place-items: center;
+    }
+    .tick {
+      position: absolute; right: -7px; bottom: -7px; z-index: 2;
+      height: 22px; padding: 0 7px; border-radius: 999px;
+      border: 2px solid var(--ink); background: var(--mint); color: var(--ink);
+      font: 800 0.6rem var(--font-round); display: grid; place-items: center; white-space: nowrap;
+    }
+    .tick.gold { background: var(--sunny); }
+    .tick.coral { background: var(--coral); color: #fff; }
+    .tick.ghost { background: #fdf6e9; }
+
+    /* soon: unlocked but nothing written yet */
+    .door.soon .door-inner, .door.empty .door-inner {
+      background: transparent; border: 2px dashed rgba(253, 246, 233, 0.5); border-radius: inherit;
+      font: 700 0.62rem var(--font-round); text-transform: uppercase; letter-spacing: 0.8px;
+      color: rgba(253, 246, 233, 0.85); line-height: 1.5; text-align: center;
+    }
+    .door.soon, .door.empty { background: transparent; border-color: transparent; box-shadow: none; }
+    .door.empty .door-inner b { display: block; font-size: 1.3rem; font-weight: 400; }
+
+    .cal-foot { position: relative; text-align: center; font-size: 0.78rem; opacity: 0.7; padding: 0 24px 34px; }
+
+    /* ---------- Reveal overlay ---------- */
+    .overlay {
+      position: absolute; inset: 0; z-index: 10; overflow-y: auto;
+      background: var(--bg); color: var(--text);
+      padding: 20px 22px 32px;
+      opacity: 0; transform: scale(0.94); pointer-events: none;
+      transition: opacity 0.3s, transform 0.3s cubic-bezier(.2, .9, .3, 1.2);
+    }
+    .overlay.on { opacity: 1; transform: none; pointer-events: auto; }
+    .ov-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
+    .ov-day { font-family: var(--font-title); text-transform: uppercase; letter-spacing: 2px; font-size: 0.95rem; }
+    .ov-day b { font-weight: 400; color: var(--coral); }
+
+    .polaroid {
+      background: #fff; border: 2.5px solid var(--ink); border-radius: 6px;
+      box-shadow: 5px 5px 0 var(--ink);
+      padding: 12px 12px 16px; transform: rotate(-2deg); margin: 6px 6px 26px;
+    }
+    .photo {
+      aspect-ratio: 4 / 5; border-radius: 3px; border: 2px solid var(--ink);
+      display: grid; place-items: center; font-size: 4.2rem; position: relative; overflow: hidden;
+    }
+    .photo small {
+      position: absolute; bottom: 8px; left: 0; right: 0; text-align: center;
+      font: 700 0.62rem var(--font-round); letter-spacing: 1.2px; text-transform: uppercase; color: rgba(38, 34, 31, 0.55);
+    }
+    .polaroid figcaption { font: 700 0.85rem var(--font-round); text-align: center; margin-top: 12px; color: var(--text-muted); }
+
+    .note { font-family: ui-serif, 'New York', Georgia, serif; font-size: 1.12rem; line-height: 1.6; text-wrap: pretty; white-space: pre-line; }
+    .sign { font-family: var(--font-round); font-weight: 800; margin-top: 14px; color: var(--coral); }
+
+    .coupon {
+      position: relative; display: flex; margin-top: 26px;
+      background: var(--sunny); border: 2.5px solid var(--ink); border-radius: 14px; box-shadow: 4px 4px 0 var(--ink);
+    }
+    .coupon-stub {
+      flex: none; width: 54px; border-right: 2.5px dashed var(--ink);
+      display: grid; place-items: center; font-size: 1.5rem;
+    }
+    .coupon-body { flex: 1; padding: 14px 14px 14px 16px; min-width: 0; }
+    .coupon-eyebrow { font: 800 0.62rem var(--font-round); text-transform: uppercase; letter-spacing: 1.8px; opacity: 0.7; }
+    .coupon-title { font: 800 1.08rem/1.25 var(--font-round); margin: 3px 0 12px; }
+    .btn {
+      border: 2.5px solid var(--ink); border-radius: 14px; box-shadow: 3px 3px 0 var(--ink);
+      padding: 9px 16px; font-weight: 800; font-size: 0.9rem; background: #fff;
+      transition: transform 0.1s, box-shadow 0.1s;
+    }
+    .btn:active { transform: translate(3px, 3px); box-shadow: 0 0 0 var(--ink); }
+    .btn.coral { background: var(--coral); color: #fff; }
+    .btn.teal { background: var(--accent); color: #fff; }
+    .btn.wide { width: 100%; padding: 13px; font-size: 1rem; }
+    .stamp {
+      display: inline-block; border: 3px solid var(--coral); color: var(--coral); border-radius: 8px;
+      padding: 4px 10px; font: 400 0.95rem var(--font-title); letter-spacing: 2px; text-transform: uppercase;
+      transform: rotate(-6deg); animation: stamp 0.35s cubic-bezier(.2, 1.6, .4, 1);
+      background: rgba(255, 255, 255, 0.35);
+    }
+    .coupon-meta { font-size: 0.78rem; font-weight: 600; opacity: 0.75; }
+
+    /* ---------- Editor (author) ---------- */
+    .ed-label { font: 800 0.68rem var(--font-round); text-transform: uppercase; letter-spacing: 1.5px; color: var(--text-muted); margin: 18px 0 8px; }
+    .ed-photo {
+      width: 100%; aspect-ratio: 16 / 10; border-radius: 14px;
+      border: 2.5px dashed var(--ink); background: #fff;
+      display: grid; place-items: center; font-weight: 700; font-size: 0.9rem; color: var(--text-muted);
+      overflow: hidden; padding: 0;
+    }
+    .ed-photo.has { border-style: solid; font-size: 3rem; }
+    textarea, input[type=text] {
+      width: 100%; font: inherit; color: inherit;
+      border: 2.5px solid var(--ink); border-radius: 14px; background: #fff; padding: 12px 14px;
+    }
+    textarea { min-height: 132px; resize: vertical; line-height: 1.5; font-family: ui-serif, 'New York', Georgia, serif; font-size: 1.02rem; }
+    textarea:focus, input:focus { outline: 3px solid var(--sunny); outline-offset: 1px; }
+    .ed-row { display: flex; align-items: center; justify-content: space-between; margin-top: 18px; font-weight: 700; }
+    .switch { width: 48px; height: 28px; border-radius: 999px; border: 2.5px solid var(--ink); background: #fff; position: relative; padding: 0; }
+    .switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 19px; height: 19px; border-radius: 50%; background: var(--ink); transition: transform 0.15s; }
+    .switch.on { background: var(--sunny); }
+    .switch.on::after { transform: translateX(20px); }
+    .ed-status {
+      margin-top: 16px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2);
+      font-size: 0.82rem; line-height: 1.45;
+    }
+    .ed-save { margin-top: 18px; }
+
+    .toast {
+      position: absolute; left: 50%; bottom: 22px; z-index: 20; transform: translate(-50%, 80px);
+      background: var(--ink); color: #fff; padding: 10px 16px; border-radius: 999px;
+      font-weight: 700; font-size: 0.85rem; white-space: nowrap; transition: transform 0.25s;
+    }
+    .toast.on { transform: translate(-50%, 0); }
+
+    @keyframes wiggle {
+      0%, 86%, 100% { transform: rotate(0); }
+      89% { transform: rotate(-4deg); } 92% { transform: rotate(4deg); }
+      95% { transform: rotate(-3deg); } 98% { transform: rotate(2deg); }
+    }
+    @keyframes nudge { 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
+    @keyframes snow { to { background-position: 0 90px, 0 122px, 0 149px; } }
+    @keyframes stamp { from { transform: rotate(-6deg) scale(2.2); opacity: 0; } }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition-duration: 0.01ms !important; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="controls">
+    <span><b>Mockup</b> · view as</span>
+    <span class="seg" id="role">
+      <button data-role="daum" class="on">Daum</button>
+      <button data-role="gal">Gal (author)</button>
+    </span>
+    <span class="stepper">
+      <span>today is</span>
+      <button id="day-dn" aria-label="Previous day">−</button>
+      <span id="day-lbl">Dec 5</span>
+      <button id="day-up" aria-label="Next day">+</button>
+    </span>
+  </div>
+
+  <div class="phone">
+    <!-- Dashboard stub -->
+    <div class="screen on" id="home">
+      <div class="dash-head">
+        <h1 class="app-title">Daumi&rsquo;s Debt</h1>
+        <div style="display:flex;gap:8px"><span class="icon-btn">📈</span><span class="icon-btn">⚙️</span></div>
+      </div>
+      <div class="balance"><small id="bal-lbl">Gal owes you</small><p>¥4,280</p></div>
+      <button class="adv-card" id="adv-card"></button>
+      <ul class="hist">
+        <li><span>🍜 Ramen night</span><span>¥2,400</span></li>
+        <li><span>🛒 Groceries</span><span>¥5,130</span></li>
+        <li><span>🚕 Taxi home</span><span>¥1,900</span></li>
+      </ul>
+    </div>
+
+    <!-- Calendar -->
+    <div class="screen" id="cal">
+      <div class="cal-head">
+        <button class="icon-btn" id="cal-back" style="color:var(--ink)" aria-label="Back">&larr;</button>
+        <h2 class="cal-title">Advent</h2>
+      </div>
+      <p class="cal-sub" id="cal-sub"></p>
+      <div class="lights" aria-hidden="true"></div>
+      <div class="grid" id="grid"></div>
+      <p class="cal-foot" id="cal-foot"></p>
+    </div>
+
+    <div class="overlay" id="overlay"></div>
+    <div class="toast" id="toast"></div>
+  </div>
+
+<script>
+  // ---- Sample content. Real photos + words are written in the app and live in Firestore. ----
+  const PHOTOS = [
+    ['linear-gradient(135deg,#ffd9a8,#ff9e8a)', '🌅'], ['linear-gradient(135deg,#bfe9ff,#8fb8ff)', '🏔️'],
+    ['linear-gradient(135deg,#ffe38a,#ffb86b)', '🍜'], ['linear-gradient(135deg,#c9f2d0,#7fd6b0)', '🌿'],
+    ['linear-gradient(135deg,#f6c8ff,#b9a3ff)', '🎡'], ['linear-gradient(135deg,#ffd0d0,#ff9bb0)', '🤳'],
+    ['linear-gradient(135deg,#d8e6ff,#a9c1ff)', '❄️'],
+  ];
+  const doors = {
+    1: { text: 'Day one.\n\nThis is the spot where your words go — a memory, a thank-you, a reason. Short is fine. It only has to be true.', cap: 'our first trip', opened: true },
+    2: { text: 'A second sample note. Two or three sentences read best on a phone, and leave room for the photo to do some of the talking.', cap: 'that one hike', opened: true },
+    3: { text: 'Some days are a coupon instead of a memory.', cap: 'sunday mornings', coupon: 'Breakfast in bed, your menu', opened: true, redeemed: true },
+    5: { text: 'Today’s sample note. She sees this the moment the door swings open.', cap: 'december, last year', coupon: 'One evening, your plan, no phones' },
+    6: { text: 'Written ahead of time — stays locked for Daum until midnight.', cap: 'tomorrow’s photo' },
+    7: { text: 'Also written ahead.', cap: 'two days out' },
+  };
+  Object.keys(doors).forEach((d, i) => { doors[d].photo = PHOTOS[i % PHOTOS.length]; });
+
+  // The calendar face: [day, column, row, width, height, shape]. Fixed layout, numbers shuffled.
+  const SLOTS = [
+    [7, 1, 1, 2, 1, 'pill'], [15, 3, 1, 1, 1, 'round'], [2, 4, 1, 1, 2, 'arch'],
+    [20, 1, 2, 1, 1, 'sq'], [11, 2, 2, 1, 1, 'arch'], [4, 3, 2, 1, 1, 'sq'],
+    [18, 1, 3, 1, 1, 'round'], [9, 2, 3, 1, 1, 'sq'], [13, 3, 3, 2, 1, 'sq'],
+    [5, 1, 4, 1, 1, 'arch'], [24, 2, 4, 2, 2, 'arch'], [22, 4, 4, 1, 1, 'round'],
+    [16, 1, 5, 1, 2, 'arch'], [1, 4, 5, 1, 1, 'sq'],
+    [8, 2, 6, 1, 1, 'round'], [21, 3, 6, 1, 1, 'arch'], [12, 4, 6, 1, 1, 'sq'],
+    [3, 1, 7, 1, 1, 'sq'], [17, 2, 7, 1, 1, 'arch'], [6, 3, 7, 2, 1, 'pill'],
+    [23, 1, 8, 1, 1, 'round'], [10, 2, 8, 1, 1, 'sq'], [19, 3, 8, 1, 1, 'arch'], [14, 4, 8, 1, 1, 'round'],
+  ];
+
+  let role = 'daum', today = 5;
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+  function show(id) { ['home', 'cal'].forEach((s) => $(s).classList.toggle('on', s === id)); }
+  function toast(msg) {
+    const t = $('toast'); t.textContent = msg; t.classList.add('on');
+    clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 1900);
+  }
+
+  function renderHome() {
+    const d = doors[today], n = Math.min(today, 24);
+    let line, sub, go = 'Open', ready = false;
+    if (role === 'daum') {
+      $('bal-lbl').textContent = 'Gal owes you';
+      if (d && !d.opened) { line = `Door ${n} is waiting for you`; sub = 'A little something from Gal'; ready = true; }
+      else if (d) { line = `You opened door ${n}`; sub = 'Come back tomorrow — or revisit the old ones'; go = 'View'; }
+      else { line = `Door ${n} is on its way`; sub = 'Gal is still writing 💌'; go = 'View'; }
+    } else {
+      $('bal-lbl').textContent = 'You owe Daum';
+      const next = doors[today + 1];
+      if (!d) { line = `Door ${n} is empty`; sub = 'Daum sees “coming soon” until you write it'; go = 'Write'; ready = true; }
+      else if (!next && today < 24) { line = `Tomorrow’s door is empty`; sub = d.opened ? `Daum opened door ${n} ✓` : `Door ${n} is live · not opened yet`; go = 'Write'; }
+      else { line = d.opened ? `Daum opened door ${n} ✓` : `Door ${n} is live`; sub = 'You’re a day ahead. Nice.'; go = 'Edit'; }
+    }
+    $('adv-card').innerHTML = `
+      <span class="adv-mini ${ready ? 'ready' : ''}">${n}</span>
+      <span class="adv-copy">
+        <span class="adv-eyebrow">Advent calendar</span>
+        <div class="adv-line">${line}</div>
+        <div class="adv-sub">${sub}</div>
+      </span>
+      <span class="adv-go">${go}</span>`;
+  }
+
+  function thumb(d) { return `<span class="door-inner" style="background:${d.photo[0]}">${d.photo[1]}</span>`; }
+
+  function renderCal() {
+    const written = Object.keys(doors).length;
+    $('cal-sub').innerHTML = role === 'daum'
+      ? 'Twenty-four little things, from <b>Gal</b>. One door a day.'
+      : `Your calendar for Daum · <b>${written} of 24</b> written`;
+    $('cal-foot').textContent = role === 'daum'
+      ? 'Doors open at midnight. No peeking.'
+      : 'Tap any door to write it. Future doors stay locked for Daum until midnight.';
+
+    let html = '';
+    for (const [day, col, row, w, h, shape] of SLOTS) {
+      const d = doors[day];
+      const c = day === 24 ? 'c1' : 'c' + (day * 7 % 6);
+      const size = w === 2 && h === 2 ? 'big' : h === 2 ? 'tall' : w === 2 ? 'wide' : '';
+      const look = `${shape} ${size} p${day % 4}`;
+      const at = `style="grid-column:${col} / span ${w};grid-row:${row} / span ${h}"`;
+      if (role === 'daum') {
+        if (day > today) html += `<button class="door locked ${c} ${look}" ${at} data-day="${day}" aria-label="Door ${day}, locked"><span class="flap">${day}</span></button>`;
+        else if (!d) html += `<button class="door soon ${look}" ${at} data-day="${day}"><span class="badge">${day}</span><span class="door-inner">coming<br>soon 💌</span></button>`;
+        else if (!d.opened) html += `<button class="door ready ${c} ${look}" ${at} data-day="${day}">${thumb(d)}<span class="flap">${day}</span></button>`;
+        else html += `<button class="door opened ${look}" ${at} data-day="${day}"><span class="badge">${day}</span>${thumb(d)}${d.coupon && !d.redeemed ? '<span class="tick gold">🎟</span>' : ''}</button>`;
+      } else {
+        if (!d) html += `<button class="door empty ${look}" ${at} data-day="${day}"><span class="badge">${day}</span><span class="door-inner"><b>+</b>${day <= today ? 'missing' : 'write'}</span></button>`;
+        else {
+          const st = day > today ? '<span class="tick ghost">set</span>'
+            : d.redeemed ? '<span class="tick gold">🎟 used</span>'
+            : d.opened ? '<span class="tick">seen ✓</span>'
+            : '<span class="tick coral">live</span>';
+          html += `<button class="door author ${look}" ${at} data-day="${day}"><span class="badge">${day}</span>${thumb(d)}${st}</button>`;
+        }
+      }
+    }
+    $('grid').innerHTML = html;
+  }
+
+  function closeOverlay() { $('overlay').classList.remove('on'); renderCal(); renderHome(); }
+
+  function openReveal(day) {
+    const d = doors[day];
+    let coupon = '';
+    if (d.coupon) {
+      coupon = `<div class="coupon"><div class="coupon-stub">🎟</div><div class="coupon-body">
+        <div class="coupon-eyebrow">Coupon · good for</div>
+        <div class="coupon-title">${esc(d.coupon)}</div>
+        <div id="coupon-act">${d.redeemed
+          ? `<span class="stamp" style="animation:none">Redeemed</span>`
+          : `<button class="btn coral" id="redeem">Redeem</button>`}</div>
+      </div></div>`;
+    }
+    $('overlay').innerHTML = `
+      <div class="ov-top"><span class="ov-day">December <b>${day}</b></span><button class="icon-btn" id="ov-close" aria-label="Close">✕</button></div>
+      <figure class="polaroid">
+        <div class="photo" style="background:${d.photo[0]}">${d.photo[1]}<small>your photo here</small></div>
+        <figcaption>${esc(d.cap)}</figcaption>
+      </figure>
+      <p class="note">${esc(d.text)}</p>
+      <p class="sign">— Gal</p>
+      ${coupon}`;
+    $('overlay').scrollTop = 0;
+    $('overlay').classList.add('on');
+    $('ov-close').onclick = closeOverlay;
+    const r = $('redeem');
+    if (r) r.onclick = () => {
+      d.redeemed = true;
+      $('coupon-act').innerHTML = `<span class="stamp">Redeemed</span> <span class="coupon-meta">&nbsp;Gal has been told.</span>`;
+    };
+  }
+
+  function openEditor(day) {
+    const d = doors[day] || {};
+    let hasPhoto = !!d.photo, couponOn = !!d.coupon;
+    const status = day > today ? `Locked for Daum until <b>Dec ${day}, 00:00</b>.`
+      : d.redeemed ? 'Daum opened this door and <b>redeemed the coupon</b>.'
+      : d.opened ? '<b>Daum has opened this door.</b> Edits still show up for her.'
+      : d.text ? 'Live now — Daum hasn’t opened it yet.'
+      : 'This day has already unlocked. She sees “coming soon” until you save.';
+    $('overlay').innerHTML = `
+      <div class="ov-top"><span class="ov-day">Write door <b>${day}</b></span><button class="icon-btn" id="ov-close" aria-label="Close">✕</button></div>
+      <div class="ed-label" style="margin-top:0">Photo</div>
+      <button class="ed-photo ${hasPhoto ? 'has' : ''}" id="ed-photo" style="${hasPhoto ? `background:${d.photo[0]}` : ''}">${hasPhoto ? d.photo[1] : '＋ Choose a photo'}</button>
+      <div class="ed-label">Caption</div>
+      <input type="text" id="ed-cap" placeholder="where / when" value="${esc(d.cap || '')}">
+      <div class="ed-label">Your words</div>
+      <textarea id="ed-text" placeholder="Write something for Daum…">${esc(d.text || '')}</textarea>
+      <div class="ed-row"><span>🎟 Add a coupon</span><button class="switch ${couponOn ? 'on' : ''}" id="ed-sw" aria-label="Add a coupon"></button></div>
+      <input type="text" id="ed-coupon" placeholder="Good for…" value="${esc(d.coupon || '')}" style="margin-top:10px;${couponOn ? '' : 'display:none'}">
+      <div class="ed-status">${status}</div>
+      <button class="btn teal wide ed-save" id="ed-save">Save door ${day}</button>`;
+    $('overlay').scrollTop = 0;
+    $('overlay').classList.add('on');
+    $('ov-close').onclick = closeOverlay;
+    $('ed-photo').onclick = () => {
+      hasPhoto = true; const p = PHOTOS[day % PHOTOS.length];
+      d.photo = p; const b = $('ed-photo'); b.classList.add('has'); b.style.background = p[0]; b.textContent = p[1];
+    };
+    $('ed-sw').onclick = () => {
+      couponOn = !couponOn; $('ed-sw').classList.toggle('on', couponOn);
+      $('ed-coupon').style.display = couponOn ? '' : 'none';
+    };
+    $('ed-save').onclick = () => {
+      if (!hasPhoto || !$('ed-text').value.trim()) { toast('Add a photo and a few words first'); return; }
+      doors[day] = Object.assign(d, {
+        text: $('ed-text').value.trim(), cap: $('ed-cap').value.trim(),
+        coupon: couponOn ? $('ed-coupon').value.trim() : '',
+      });
+      closeOverlay();
+      toast(day > today ? `Saved · unlocks Dec ${day}` : `Saved · door ${day} is live`);
+    };
+  }
+
+  $('grid').addEventListener('click', (e) => {
+    const el = e.target.closest('.door'); if (!el) return;
+    const day = +el.dataset.day, d = doors[day];
+    if (role === 'gal') return openEditor(day);
+    if (day > today) {
+      el.classList.remove('nudge'); void el.offsetWidth; el.classList.add('nudge');
+      return toast(day === today + 1 ? 'Tomorrow. Patience 😌' : `Opens Dec ${day}`);
+    }
+    if (!d) return toast('Gal is still writing this one 💌');
+    if (!d.opened) {
+      el.classList.remove('ready'); el.classList.add('opening');
+      setTimeout(() => { d.opened = true; openReveal(day); }, 620);
+    } else openReveal(day);
+  });
+
+  $('adv-card').onclick = () => { renderCal(); show('cal'); };
+  $('cal-back').onclick = () => { renderHome(); show('home'); };
+  $('role').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    role = b.dataset.role;
+    [...$('role').children].forEach((x) => x.classList.toggle('on', x === b));
+    $('overlay').classList.remove('on'); renderHome(); renderCal();
+  });
+  function setDay(n) {
+    today = Math.max(1, Math.min(24, n));
+    $('day-lbl').textContent = 'Dec ' + today;
+    $('overlay').classList.remove('on'); renderHome(); renderCal();
+  }
+  $('day-dn').onclick = () => setDay(today - 1);
+  $('day-up').onclick = () => setDay(today + 1);
+
+  renderHome(); renderCal();
+</script>
+</body>
+</html>

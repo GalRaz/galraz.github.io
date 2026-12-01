@@ -48,5 +48,42 @@ service cloud.firestore {
     match /recurring/{doc} {
       allow read, write: if isAllowedUser();
     }
+
+    // Advent calendar: one author writes the doors; the partner may only read
+    // a door once its day has come (enforced here, not just in the UI), and
+    // may only stamp that she opened it / redeemed its coupon.
+    function isAdventAuthor() {
+      return request.auth != null && request.auth.token.email == 'galraz@gmail.com';
+    }
+
+    // Door ids are dates: "2026-12-01" … "2026-12-24". A door unlocks at
+    // midnight UTC+9 on its day. The check uses ONLY the id and the server
+    // clock — never the document — so a future door answers "denied" whether
+    // or not it has been written: the partner cannot probe which doors exist.
+    function adventToday() {
+      let t = request.time + duration.value(9, 'h');
+      return t.year() > 2026
+        ? '2026-12-31'
+        : (t.year() == 2026 && t.month() == 12
+            ? '2026-12-' + (t.day() < 10 ? '0' + string(t.day()) : string(t.day()))
+            : '0000-00-00');
+    }
+    function adventDoorUnlocked(doorId) {
+      return doorId.matches('2026-12-(0[1-9]|1[0-9]|2[0-4])') && doorId <= adventToday();
+    }
+
+    match /advent/{doorId} {
+      allow read, write: if isAdventAuthor();
+      allow get: if isAllowedUser() && adventDoorUnlocked(doorId);
+      allow update: if isAllowedUser()
+                    && adventDoorUnlocked(doorId)
+                    && request.resource.data.diff(resource.data).affectedKeys()
+                         .hasOnly(['openedAt', 'redeemedAt']);
+
+      match /photo/{photoId} {
+        allow read, write: if isAdventAuthor();
+        allow get: if isAllowedUser() && adventDoorUnlocked(doorId);
+      }
+    }
   }
 }

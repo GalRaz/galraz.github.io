@@ -121,6 +121,11 @@ auth.onAuthStateChanged((user) => {
     decided = false;
     topScreen = null;
 
+    // The advent reveal / editor is a full-screen layer with its own close
+    // button: a sideways drag there (selecting text, scrolling a photo) must
+    // not throw away the whole screen along with an unsaved door.
+    if (e.target.closest && e.target.closest('.adv-overlay.on')) return;
+
     // Find the active sub-screen (not dashboard, not auth)
     const active = document.querySelector('.screen.active');
     if (active && active.id !== 'screen-dashboard' && active.id !== 'screen-auth') {
@@ -553,6 +558,40 @@ function openAddScreen({ editing = false, prefill = null } = {}) {
 // --- Back buttons ---
 document.getElementById('btn-back').addEventListener('click', goBack);
 document.getElementById('btn-back-duel').addEventListener('click', goBack);
+
+// --- Advent calendar (December 2026) ---
+// A card on the dashboard plus its own screen; see js/advent.js. Loaded
+// lazily and fully optional: if anything here fails the app carries on.
+let advent = null;
+async function initAdvent() {
+  const [{ createAdvent }, { firestoreStore }, { AUTHOR_EMAIL }] = await Promise.all([
+    import('./advent.js'), import('./advent-store.js'), import('./advent-logic.js'),
+  ]);
+  const isAuthor = currentUser.email === AUTHOR_EMAIL;
+  const me = userNames[currentUser.uid] || currentUser.displayName || 'You';
+  const partner = getUserName(getPartnerUid());
+  const first = !advent;
+  advent = createAdvent({
+    store: firestoreStore(db, { isAuthor }),
+    isAuthor,
+    authorName: isAuthor ? me : partner,
+    recipientName: isAuthor ? partner : me,
+    onOpen: () => showScreen('advent', 'slide-forward'),
+    onBack: goBack,
+  });
+  if (first) {
+    // A new door unlocks at midnight: re-check whenever the app comes back.
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && advent && currentUser) advent.refresh();
+    });
+  }
+  await advent.refresh();
+}
+// Optional chaining: a stale cached index.html (no button yet) must not be
+// able to take the whole script down on the first load after a deploy.
+document.getElementById('btn-open-advent')?.addEventListener('click', () => {
+  if (advent) advent.open();
+});
 
 // --- Insights ---
 document.getElementById('btn-insights').addEventListener('click', () => {
@@ -2624,6 +2663,9 @@ async function showApp() {
     setLoadStage('Syncing with cloud…');
     await balanceMod.loadDashboard(true);
   }
+
+  // Advent calendar card. Fire-and-forget: never blocks or breaks the dashboard.
+  initAdvent().catch((err) => console.warn('Advent init failed:', err));
 
   // Cold-start push deep-link: if we were opened from a notification tap,
   // the SW set location.hash before we booted. Now that the dashboard is

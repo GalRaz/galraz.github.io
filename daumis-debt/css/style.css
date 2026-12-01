@@ -2320,3 +2320,316 @@ body.sync-done::before {
   border-radius: 16px;
   box-shadow: 3px 3px 0 var(--ink);
 }
+
+/* ============================================================
+   ADVENT CALENDAR 🎄
+   Card on the dashboard + the calendar screen (js/advent.js).
+   Pine-green night, snow, 24 doors of different shapes; the
+   reveal and the editor go back to the cream Pocket Pop paper.
+   Look approved from mockups/advent.html.
+   ============================================================ */
+
+:root { --pine: #17443c; --pine-deep: #0f322c; --cream: #fdf6e9; }
+
+/* --- The way in: 🎄 in the header, with a dot when a door is waiting --- */
+#btn-advent { position: relative; }
+#btn-advent.has-news::after {
+  content: ''; position: absolute; top: -4px; right: -4px; width: 13px; height: 13px;
+  border-radius: 50%; background: var(--coral); border: 2px solid var(--ink);
+}
+
+/* --- Dashboard card: only shown when there is news --- */
+#advent-card { margin-bottom: 16px; }
+.adv-card {
+  position: relative; width: 100%; text-align: left; cursor: pointer;
+  display: flex; align-items: center; gap: 14px;
+  font: inherit; color: var(--cream);
+  background-color: var(--pine);
+  background-image:
+    radial-gradient(circle, rgba(255, 255, 255, 0.5) 1.2px, transparent 1.6px),
+    radial-gradient(circle, rgba(255, 255, 255, 0.5) 1px, transparent 1.4px);
+  background-size: 46px 38px, 31px 44px;
+  background-position: 6px 4px, 20px 22px;
+  border: 2.5px solid var(--ink); border-radius: 20px; box-shadow: 4px 4px 0 var(--ink);
+  padding: 14px 16px;
+  transition: transform 0.1s, box-shadow 0.1s;
+}
+.adv-card:active { transform: translate(4px, 4px); box-shadow: 0 0 0 var(--ink); }
+.adv-mini {
+  flex: none; width: 54px; height: 62px;
+  display: grid; place-items: center;
+  background: var(--coral); color: #fff;
+  border: 2.5px solid var(--ink); border-radius: 12px; box-shadow: 3px 3px 0 var(--ink);
+  font-family: 'Righteous', var(--font-round); font-size: 1.55rem;
+}
+.adv-mini.is-ready { animation: advWiggle 2.4s ease-in-out infinite; }
+.adv-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.adv-eyebrow { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 1.6px; font-weight: 700; color: var(--sunny); }
+.adv-line { font-family: var(--font-round); font-weight: 800; font-size: 1.05rem; line-height: 1.25; }
+.adv-sub { font-size: 0.78rem; opacity: 0.8; }
+.adv-go {
+  flex: none; background: var(--sunny); color: var(--ink);
+  border: 2px solid var(--ink); border-radius: 999px;
+  padding: 6px 12px; font-weight: 800; font-size: 0.8rem;
+}
+
+/* --- Calendar screen ---
+   No `position` here: the swipe-back gesture sets position:fixed on the
+   active screen and must keep winning. Snow is a background, not a layer. */
+.screen.adv-screen {
+  padding: 0 0 28px; color: var(--cream);
+  background-color: var(--pine);
+  background-image:
+    radial-gradient(circle, rgba(255, 255, 255, 0.34) 1.4px, transparent 1.8px),
+    radial-gradient(circle, rgba(255, 255, 255, 0.3) 1px, transparent 1.4px),
+    radial-gradient(circle, rgba(255, 255, 255, 0.38) 2px, transparent 2.4px);
+  background-size: 70px 90px, 43px 61px, 131px 149px;
+  animation: advSnow 14s linear infinite;
+}
+.screen.adv-screen.slide-in-right { animation: slideInRight 0.3s ease-out, advSnow 14s linear infinite; }
+.adv-head { display: flex; align-items: center; gap: 12px; padding: 22px 18px 6px; }
+.adv-head .btn-icon { color: var(--ink); flex: none; }
+.adv-title {
+  font-family: 'Righteous', var(--font-round); font-weight: 400; font-size: 1.5rem;
+  text-transform: uppercase; letter-spacing: 2px; margin: 0; color: var(--cream);
+}
+.adv-intro { padding: 0 18px 14px; font-size: 0.86rem; opacity: 0.9; }
+.adv-intro b { color: var(--sunny); font-weight: 700; }
+.adv-lights {
+  height: 20px; margin-bottom: 10px;
+  background:
+    linear-gradient(rgba(253, 246, 233, 0.35), rgba(253, 246, 233, 0.35)) 0 3px / 100% 1.5px no-repeat,
+    radial-gradient(circle at 50% 55%, var(--coral) 4px, transparent 5px) 0 0 / 78px 20px,
+    radial-gradient(circle at 50% 55%, var(--sunny) 4px, transparent 5px) 26px 3px / 78px 20px,
+    radial-gradient(circle at 50% 55%, var(--mint) 4px, transparent 5px) 52px 0 / 78px 20px;
+}
+.adv-foot { text-align: center; font-size: 0.78rem; opacity: 0.7; padding: 0 24px; }
+
+/* --- Doors: different sizes and shapes, numbers shuffled --- */
+.adv-grid {
+  display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-rows: 72px;
+  gap: 12px; padding: 4px 18px 28px;
+}
+.adv-door {
+  position: relative; padding: 0; cursor: pointer;
+  font: inherit; color: inherit;
+  background: var(--pine-deep);
+  border: 2.5px solid var(--ink); border-radius: var(--adv-r, 14px);
+  box-shadow: 3px 3px 0 var(--ink);
+  perspective: 500px;
+  -webkit-tap-highlight-color: transparent;
+}
+.adv-arch { --adv-r: 50% 50% 12px 12px / 40% 40% 12px 12px; }
+.adv-tall.adv-arch { --adv-r: 50% 50% 12px 12px / 24% 24% 12px 12px; }
+.adv-round { --adv-r: 50%; aspect-ratio: 1; height: 100%; justify-self: center; }
+.adv-pill { --adv-r: 999px; }
+
+.adv-inner {
+  position: absolute; inset: 0; border-radius: inherit; overflow: hidden;
+  display: grid; place-items: center;
+}
+.adv-inner img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.adv-flap {
+  position: absolute; inset: 0; border-radius: inherit;
+  display: grid; place-items: center;
+  font-family: 'Righteous', var(--font-round); font-size: 1.6rem; color: var(--ink);
+  transform-origin: left center; backface-visibility: hidden;
+  transition: transform 0.6s cubic-bezier(0.5, 0, 0.2, 1);
+}
+.adv-flap::after { /* door knob */
+  content: ''; position: absolute; right: 9px; top: 50%; width: 6px; height: 6px; margin-top: -3px;
+  border-radius: 50%; background: var(--ink); opacity: 0.55;
+}
+.adv-big .adv-flap { font-size: 3rem; }
+.adv-big.is-locked .adv-flap::before {
+  content: '★'; position: absolute; top: 14%; left: 0; right: 0; text-align: center;
+  font-size: 1.1rem; line-height: 1; color: var(--coral);
+}
+.adv-c0 .adv-flap { background-color: var(--coral); color: #fff; }
+.adv-c1 .adv-flap { background-color: var(--sunny); }
+.adv-c2 .adv-flap { background-color: var(--mint); }
+.adv-c3 .adv-flap { background-color: var(--lavender); }
+.adv-c4 .adv-flap { background-color: var(--cream); }
+.adv-c5 .adv-flap { background-color: var(--accent); color: #fff; }
+.adv-p1 .adv-flap { background-image: repeating-linear-gradient(135deg, rgba(38, 34, 31, 0.11) 0 6px, transparent 6px 15px); }
+.adv-p2 .adv-flap { background-image: radial-gradient(rgba(38, 34, 31, 0.17) 2px, transparent 2.6px); background-size: 13px 13px; }
+.adv-p3 .adv-flap { box-shadow: inset 0 0 0 5px rgba(255, 255, 255, 0.28), inset 0 0 0 7px rgba(38, 34, 31, 0.28); }
+
+/* Shut doors (not today yet, or nothing behind them yet) sit back a little so
+   today's door is the one that pops. */
+.adv-door.is-locked { cursor: default; box-shadow: 2px 2px 0 var(--ink); }
+.adv-door.is-locked .adv-flap { filter: saturate(0.5) brightness(0.8); }
+.adv-door.is-locked .adv-flap::after { opacity: 0.3; }
+.adv-door.is-nudged { animation: advNudge 0.35s; }
+.adv-door.is-ready {
+  animation: advWiggle 2.4s ease-in-out infinite;
+  box-shadow: 3px 3px 0 var(--ink), 0 0 0 4px rgba(255, 198, 63, 0.6);
+}
+.adv-door.is-ready .adv-flap::before {
+  content: 'open me'; position: absolute; bottom: 7px; left: 0; right: 0; text-align: center;
+  font: 800 0.56rem var(--font-round); text-transform: uppercase; letter-spacing: 1px; opacity: 0.8;
+}
+.adv-door.is-opening .adv-flap { transform: rotateY(-112deg); }
+
+.adv-badge {
+  position: absolute; top: -8px; left: -8px; z-index: 2;
+  min-width: 26px; height: 26px; padding: 0 6px; border-radius: 999px;
+  display: grid; place-items: center;
+  background: var(--cream); color: var(--ink); border: 2px solid var(--ink);
+  font: 400 0.82rem 'Righteous', var(--font-round);
+}
+.adv-round .adv-badge, .adv-pill .adv-badge { top: -4px; left: -2px; }
+.adv-tick {
+  position: absolute; right: -7px; bottom: -7px; z-index: 2;
+  height: 22px; padding: 0 7px; border-radius: 999px;
+  display: grid; place-items: center; white-space: nowrap;
+  border: 2px solid var(--ink); background: var(--mint); color: var(--ink);
+  font: 800 0.6rem var(--font-round);
+}
+.adv-round .adv-tick { right: -6px; bottom: -2px; }
+.adv-tick.is-gold { background: var(--sunny); }
+.adv-tick.is-coral { background: var(--coral); color: #fff; }
+.adv-tick.is-ghost { background: var(--cream); }
+
+/* Unwritten doors in the author's view: a dashed outline */
+.adv-door.is-empty { background: transparent; border-color: transparent; box-shadow: none; }
+.adv-door.is-empty .adv-inner {
+  align-content: center;
+  border: 2px dashed rgba(253, 246, 233, 0.5);
+  font: 700 0.62rem/1.5 var(--font-round); text-transform: uppercase; letter-spacing: 0.8px;
+  color: rgba(253, 246, 233, 0.88); text-align: center;
+}
+.adv-door.is-empty .adv-inner b { display: block; font-size: 1.3rem; font-weight: 400; line-height: 1.1; }
+
+/* --- Overlay: the reveal and the editor --- */
+.adv-overlay {
+  position: fixed; top: 0; bottom: 0; left: 0; right: 0; z-index: 300;
+  max-width: 480px; margin: 0 auto; overflow-y: auto; -webkit-overflow-scrolling: touch;
+  background: var(--bg); color: var(--text);
+  padding: calc(20px + env(safe-area-inset-top)) 22px calc(36px + env(safe-area-inset-bottom));
+  opacity: 0; transform: scale(0.94); pointer-events: none; visibility: hidden;
+  transition: opacity 0.3s, transform 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.2), visibility 0s 0.3s;
+}
+.adv-overlay.on { opacity: 1; transform: none; pointer-events: auto; visibility: visible; transition-delay: 0s; }
+.adv-ov-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
+.adv-ov-day { font-family: 'Righteous', var(--font-round); text-transform: uppercase; letter-spacing: 2px; font-size: 0.95rem; }
+.adv-ov-day b { font-weight: 400; color: var(--coral); }
+.adv-preview-note {
+  margin: -6px 0 16px; padding: 8px 12px; border-radius: 12px;
+  background: var(--surface-2); font-size: 0.8rem; font-weight: 600;
+}
+
+.adv-polaroid {
+  background: #fff; border: 2.5px solid var(--ink); border-radius: 6px; box-shadow: 5px 5px 0 var(--ink);
+  padding: 12px 12px 14px; transform: rotate(-2deg); margin: 6px 6px 26px;
+}
+.adv-photo {
+  display: block; width: 100%; max-height: 68vh; object-fit: cover;
+  border: 2px solid var(--ink); border-radius: 3px; background: var(--surface-2);
+}
+.adv-polaroid figcaption {
+  font: 700 0.85rem var(--font-round); text-align: center; margin-top: 10px; color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+.adv-note {
+  font-family: ui-serif, 'New York', Georgia, serif; font-size: 1.12rem; line-height: 1.6;
+  white-space: pre-line; overflow-wrap: anywhere; text-wrap: pretty;
+}
+.adv-sign { font-family: var(--font-round); font-weight: 800; margin-top: 14px; color: var(--coral); }
+
+.adv-coupon {
+  display: flex; margin-top: 26px;
+  background: var(--sunny); color: var(--ink);
+  border: 2.5px solid var(--ink); border-radius: 14px; box-shadow: 4px 4px 0 var(--ink);
+}
+.adv-coupon-stub { flex: none; width: 54px; border-right: 2.5px dashed var(--ink); display: grid; place-items: center; font-size: 1.5rem; }
+.adv-coupon-body { flex: 1; min-width: 0; padding: 14px 14px 14px 16px; }
+.adv-coupon-eyebrow { font: 800 0.62rem var(--font-round); text-transform: uppercase; letter-spacing: 1.8px; opacity: 0.7; }
+.adv-coupon-title { font: 800 1.08rem/1.25 var(--font-round); margin: 3px 0 12px; overflow-wrap: anywhere; }
+.adv-coupon-meta { font-size: 0.78rem; font-weight: 600; opacity: 0.75; }
+.adv-stamp {
+  display: inline-block; padding: 4px 10px; border: 3px solid var(--coral); border-radius: 8px;
+  color: var(--coral); background: rgba(255, 255, 255, 0.35);
+  font: 400 0.95rem 'Righteous', var(--font-round); letter-spacing: 2px; text-transform: uppercase;
+  transform: rotate(-6deg); animation: advStamp 0.35s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+.adv-stamp.is-still { animation: none; }
+
+.adv-btn {
+  font: inherit; font-weight: 800; font-size: 0.95rem; color: var(--ink); cursor: pointer;
+  background: #fff; border: 2.5px solid var(--ink); border-radius: 14px; box-shadow: 3px 3px 0 var(--ink);
+  padding: 11px 16px; transition: transform 0.1s, box-shadow 0.1s;
+}
+.adv-btn:active { transform: translate(3px, 3px); box-shadow: 0 0 0 var(--ink); }
+.adv-btn:disabled { opacity: 0.6; }
+.adv-btn.is-coral { background: var(--coral); color: #fff; }
+.adv-btn.is-teal { background: var(--accent); color: #fff; }
+
+/* --- Editor --- */
+.adv-ed-label {
+  display: block; margin: 18px 0 8px;
+  font: 800 0.68rem var(--font-round); text-transform: uppercase; letter-spacing: 1.5px; color: var(--text-muted);
+}
+.adv-ed-label span { font-weight: 600; text-transform: none; letter-spacing: 0; }
+.adv-ov-top + .adv-ed-label { margin-top: 0; }
+.adv-ed-photo {
+  position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 16 / 10;
+  padding: 0; overflow: hidden; cursor: pointer;
+  font: inherit; font-weight: 700; font-size: 0.9rem; color: var(--text-muted);
+  background: #fff; border: 2.5px dashed var(--ink); border-radius: 14px;
+}
+.adv-ed-photo.has { border-style: solid; }
+.adv-ed-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.adv-ed-change {
+  position: absolute; right: 8px; bottom: 8px; padding: 4px 10px; border-radius: 999px;
+  background: var(--cream); color: var(--ink); border: 2px solid var(--ink); font-size: 0.72rem; font-weight: 800;
+}
+.adv-overlay input[type=text], .adv-overlay textarea {
+  width: 100%; font: inherit; font-size: 1rem; color: var(--text);
+  background: #fff; border: 2.5px solid var(--ink); border-radius: 14px; padding: 12px 14px;
+}
+.adv-overlay textarea {
+  min-height: 150px; resize: vertical; line-height: 1.5;
+  font-family: ui-serif, 'New York', Georgia, serif; font-size: 1.04rem;
+}
+.adv-overlay input[type=text]:focus, .adv-overlay textarea:focus { outline: 3px solid var(--sunny); outline-offset: 1px; }
+.adv-ed-row { display: flex; align-items: center; justify-content: space-between; margin: 18px 0 10px; font-weight: 700; }
+.adv-switch {
+  position: relative; flex: none; width: 48px; height: 28px; padding: 0; cursor: pointer;
+  border: 2.5px solid var(--ink); border-radius: 999px; background: #fff;
+}
+.adv-switch::after {
+  content: ''; position: absolute; top: 2px; left: 2px; width: 19px; height: 19px;
+  border-radius: 50%; background: var(--ink); transition: transform 0.15s;
+}
+.adv-switch.on { background: var(--sunny); }
+.adv-switch.on::after { transform: translateX(20px); }
+.adv-ed-status {
+  margin-top: 16px; padding: 10px 12px; border-radius: 12px;
+  background: var(--surface-2); font-size: 0.82rem; line-height: 1.45;
+}
+.adv-ed-actions { display: flex; gap: 12px; margin-top: 18px; }
+.adv-ed-actions .is-teal { flex: 1; }
+
+.adv-toast {
+  position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); z-index: 310;
+  transform: translate(-50%, 120px); width: max-content; max-width: min(92vw, 440px);
+  background: var(--ink); color: #fff; padding: 10px 16px; border-radius: 999px;
+  font-weight: 700; font-size: 0.85rem; text-align: center;
+  transition: transform 0.25s; pointer-events: none;
+}
+.adv-toast.on { transform: translate(-50%, 0); }
+
+@keyframes advWiggle {
+  0%, 86%, 100% { transform: rotate(0); }
+  89% { transform: rotate(-4deg); } 92% { transform: rotate(4deg); }
+  95% { transform: rotate(-3deg); } 98% { transform: rotate(2deg); }
+}
+@keyframes advNudge { 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
+@keyframes advSnow { to { background-position: 0 90px, 0 122px, 0 149px; } }
+@keyframes advStamp { from { transform: rotate(-6deg) scale(2.2); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .adv-card, .adv-mini, .screen.adv-screen, .adv-door, .adv-flap, .adv-overlay, .adv-stamp, .adv-toast {
+    animation: none !important; transition-duration: 0.01ms !important;
+  }
+}

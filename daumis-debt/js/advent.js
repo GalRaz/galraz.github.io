@@ -1,0 +1,580 @@
+// Advent calendar — UI.
+//
+// Renders the way in (the 🎄 header button #btn-advent, plus a dashboard card
+// #advent-card only when there is news) and the calendar screen
+// (#screen-advent): 24 doors, the reveal (photo + words + coupon) and, for the
+// author, the editor. All data goes through a store (see advent-store.js), so
+// this module runs unchanged against Firestore or the in-memory harness.
+
+import {
+  SLOTS, MAX_PHOTO_CHARS, unlockedCount, doorState, cardCopy, fitWithin, escapeHtml,
+  entryVisible, applyLocalStamps, needsReload, PATIENCE, nextPatience,
+} from './advent-logic.js';
+
+const FULL_EDGE = 1400;
+const THUMB_EDGE = 320;
+const SAVE_TIMEOUT_MS = 20000;
+const DRAFT_KEY = (day) => `daumis-debt-advent-draft-${day}`;
+
+function decodeImage(file) {
+  const viaImg = () => new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Couldn’t read that image')); };
+    img.src = url;
+  });
+  if (!globalThis.createImageBitmap) return viaImg();
+  // from-image: honour the EXIF rotation phone cameras write.
+  return createImageBitmap(file, { imageOrientation: 'from-image' }).catch(viaImg);
+}
+
+/**
+ * Downscale a picked photo to something Firestore can hold.
+ * Returns JPEG data URLs: { photo (full size), thumb (for the grid) }.
+ */
+export async function shrinkPhoto(file) {
+  const src = await decodeImage(file);
+  const sw = src.naturalWidth || src.width;
+  const sh = src.naturalHeight || src.height;
+  if (!sw || !sh) throw new Error('Couldn’t read that image');
+
+  const draw = (edge) => {
+    const { w, h } = fitWithin(sw, sh, edge);
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#fff'; // transparent PNGs would turn black as JPEG
+    ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(src, 0, 0, w, h);
+    return canvas;
+  };
+
+  const thumb = draw(THUMB_EDGE).toDataURL('image/jpeg', 0.7);
+  const full = draw(FULL_EDGE);
+  for (let q = 0.82; q > 0.41; q -= 0.08) {
+    const photo = full.toDataURL('image/jpeg', q);
+    if (photo.length <= MAX_PHOTO_CHARS) return { photo, thumb };
+  }
+  throw new Error('That photo is too big to store');
+}
+
+const reducedMotion = () => !!(globalThis.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+export function createAdvent({
+  store, isAuthor, authorName = 'Your person', recipientName = 'your partner',
+  now = () => new Date(), onOpen = () => {}, onBack = () => {},
+}) {
+  const card = document.getElementById('advent-card');
+  const entryBtn = document.getElementById('btn-advent');
+  const screen = document.getElementById('screen-advent');
+  let doors = new Map();
+  let denied = new Set();
+  let failed = new Set();
+  let loaded = false;
+  let loadedCount = 0; // how many doors had unlocked when we last loaded
+  // Stamps this device set itself; re-applied after every load (see applyLocalStamps).
+  const local = new Map();
+  let toastTimer = 0;
+  let patience = -1; // index of the last "be patient" line shown
+  let lastPeek = 0;
+
+  screen.classList.add('adv-screen');
+  screen.innerHTML = `
+    <div class="adv-head">
+      <button type="button" class="btn-icon" data-act="back" aria-label="Back">&larr;</button>
+      <h2 class="adv-title">Advent</h2>
+    </div>
+    <p class="adv-intro"></p>
+    <div class="adv-lights" aria-hidden="true"></div>
+    <div class="adv-grid"></div>
+    <p class="adv-foot"></p>
+    <div class="adv-overlay" role="dialog" aria-modal="true" aria-hidden="true"></div>
+    <div class="adv-toast" role="status"></div>
+    <input type="file" class="adv-file" accept="image/*" hidden>`;
+  const $ = (sel) => screen.querySelector(sel);
+  const grid = $('.adv-grid');
+  const overlay = $('.adv-overlay');
+  const fileInput = $('.adv-file');
+
+  function toast(msg) {
+    const el = $('.adv-toast');
+    el.textContent = msg;
+    el.classList.add('on');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('on'), 2400);
+  }
+
+  // ---------- data ----------
+
+  async function load() {
+    const at = now();
+    const res = await store.loadDoors(at);
+    doors = applyLocalStamps(res.doors, local);
+    denied = res.denied || new Set();
+    failed = res.failed || new Set();
+    loadedCount = unlockedCount(at);
+    loaded = true;
+  }
+
+  function stamp(day, key) {
+    const at = Date.now();
+    local.set(day, { ...(local.get(day) || {}), [key]: at });
+    const door = doors.get(day);
+    if (door && !door[key]) door[key] = at;
+  }
+  function unstamp(day, key) {
+    const stamps = local.get(day);
+    if (stamps) delete stamps[key];
+    const door = doors.get(day);
+    if (door) door[key] = null;
+  }
+
+  function stateOf(day) {
+    return doorState({
+      day, now: now(), door: doors.get(day) || null, isAuthor,
+      // Until the first load we don't know what's behind a door: keep it shut
+      // until we do.
+      denied: !loaded || denied.has(day) || failed.has(day),
+    });
+  }
+
+  // ---------- the way in: header button, plus a card when there is news ----------
+
+  function renderCard() {
+    const blocked = new Set([...denied, ...failed]);
+    const count = unlockedCount(now());
+    // Nothing readable at all (rules not deployed yet, offline with no cache):
+    // stay invisible rather than offer a calendar of locked doors.
+    const nothingReadable = !isAuthor && count > 0
+      && Array.from({ length: count }, (_, i) => i + 1).every((d) => blocked.has(d));
+    const visible = loaded && !nothingReadable && entryVisible({ now: now(), isAuthor });
+    const c = visible ? cardCopy({ now: now(), doors, isAuthor, authorName, blocked }) : null;
+
+    if (entryBtn) {
+      entryBtn.classList.toggle('hidden', !visible);
+      entryBtn.classList.toggle('has-news', !!(c && c.ready));
+      entryBtn.onclick = () => open();
+    }
+    if (!card) return;
+    if (!c) { card.classList.add('hidden'); card.innerHTML = ''; return; }
+    card.classList.remove('hidden');
+    card.innerHTML = `
+      <button type="button" class="adv-card">
+        <span class="adv-mini ${c.ready ? 'is-ready' : ''}">${c.day}</span>
+        <span class="adv-copy">
+          <span class="adv-eyebrow">Advent calendar</span>
+          <span class="adv-line">${escapeHtml(c.line)}</span>
+          <span class="adv-sub">${escapeHtml(c.sub)}</span>
+        </span>
+        <span class="adv-go">${escapeHtml(c.cta)}</span>
+      </button>`;
+    // The author's card points at the door that needs writing: go straight there.
+    card.firstElementChild.onclick = () => open(isAuthor ? c.day : undefined);
+  }
+
+  // ---------- grid ----------
+
+  const thumbHtml = (door) => (door.thumb
+    ? `<span class="adv-inner"><img src="${escapeHtml(door.thumb)}" alt=""></span>`
+    : '<span class="adv-inner"></span>');
+
+  function renderGrid() {
+    const written = [...doors.values()].filter((d) => d.text).length;
+    $('.adv-intro').innerHTML = isAuthor
+      ? `Your calendar for ${escapeHtml(recipientName)} · <b>${written} of 24</b> written`
+      : `Twenty-four little things, from <b>${escapeHtml(authorName)}</b>. One door a day.`;
+    $('.adv-foot').textContent = isAuthor
+      ? `Tap any door to write it. ${recipientName} can’t tell which doors are written — unwritten ones just stay shut.`
+      : 'One door a day. No peeking.';
+
+    let html = '';
+    for (const [day, col, row, w, h, shape] of SLOTS) {
+      const door = doors.get(day);
+      const state = stateOf(day);
+      const colour = day === 24 ? 'adv-c1' : `adv-c${(day * 7) % 6}`;
+      const size = w === 2 && h === 2 ? 'adv-big' : h === 2 ? 'adv-tall' : w === 2 ? 'adv-wide' : '';
+      const cls = `adv-door is-${state} adv-${shape} ${size} ${colour} adv-p${day % 4}`;
+      const at = `style="grid-column:${col} / span ${w};grid-row:${row} / span ${h}"`;
+      const badge = `<span class="adv-badge">${day}</span>`;
+      let inner; let label;
+      switch (state) {
+        case 'locked':
+          inner = `<span class="adv-flap">${day}</span>`; label = `Door ${day}, locked`; break;
+        case 'ready':
+          inner = `${thumbHtml(door)}<span class="adv-flap">${day}</span>`; label = `Door ${day}, ready to open`; break;
+        case 'opened':
+          inner = `${badge}${thumbHtml(door)}${door.coupon && !door.redeemedAt ? '<span class="adv-tick is-gold">🎟</span>' : ''}`;
+          label = `Door ${day}, opened`; break;
+        case 'empty':
+          inner = `${badge}<span class="adv-inner"><b>+</b>${day <= unlockedCount(now()) ? 'missing' : 'write'}</span>`;
+          label = `Door ${day}, not written`; break;
+        default: { // author: set | live | seen | used
+          const tick = {
+            set: '<span class="adv-tick is-ghost">set</span>',
+            live: '<span class="adv-tick is-coral">live</span>',
+            seen: '<span class="adv-tick">seen ✓</span>',
+            used: '<span class="adv-tick is-gold">🎟 used</span>',
+          }[state];
+          inner = `${badge}${thumbHtml(door)}${tick}`; label = `Door ${day}, ${state}`;
+        }
+      }
+      html += `<button type="button" class="${cls}" ${at} data-day="${day}" aria-label="${label}">${inner}</button>`;
+    }
+    grid.innerHTML = html;
+  }
+
+  // ---------- overlay ----------
+
+  function showOverlay(html) {
+    overlay.innerHTML = html;
+    overlay.scrollTop = 0;
+    overlay.classList.add('on');
+    overlay.setAttribute('aria-hidden', 'false');
+  }
+
+  function closeOverlay() {
+    overlay.classList.remove('on');
+    overlay.setAttribute('aria-hidden', 'true');
+    overlay.onclick = null;
+    renderGrid();
+    renderCard();
+  }
+
+  const topBar = (label, closeLabel = 'Close') => `
+    <div class="adv-ov-top">
+      <span class="adv-ov-day">${label}</span>
+      <button type="button" class="btn-icon" data-act="close" aria-label="${closeLabel}">✕</button>
+    </div>`;
+
+  /**
+   * Photo + words + coupon. `preview` (author only) shows unsaved editor
+   * content and never writes anything.
+   */
+  function openReveal(day, { preview = null, onClose = closeOverlay } = {}) {
+    const door = preview || doors.get(day);
+    if (!door) return;
+    const canRedeem = !isAuthor && !preview;
+
+    let coupon = '';
+    if (door.coupon) {
+      const action = door.redeemedAt
+        ? '<span class="adv-stamp is-still">Redeemed</span>'
+        : canRedeem
+          ? '<button type="button" class="adv-btn is-coral" data-act="redeem">Redeem</button>'
+          : '<span class="adv-coupon-meta">Not redeemed yet</span>';
+      coupon = `
+        <div class="adv-coupon">
+          <div class="adv-coupon-stub">🎟</div>
+          <div class="adv-coupon-body">
+            <div class="adv-coupon-eyebrow">Coupon · good for</div>
+            <div class="adv-coupon-title">${escapeHtml(door.coupon)}</div>
+            <div class="adv-coupon-act">${action}</div>
+          </div>
+        </div>`;
+    }
+
+    const src = door.photo || door.thumb;
+    showOverlay(`
+      ${topBar(`December <b>${day}</b>`, preview ? 'Back to editing' : 'Close')}
+      ${preview ? '<p class="adv-preview-note">Preview — this is what opens for her.</p>' : ''}
+      <figure class="adv-polaroid">
+        ${src ? `<img class="adv-photo" src="${escapeHtml(src)}" alt="">` : ''}
+        ${door.caption ? `<figcaption>${escapeHtml(door.caption)}</figcaption>` : ''}
+      </figure>
+      <p class="adv-note">${escapeHtml(door.text)}</p>
+      <p class="adv-sign">— ${escapeHtml(authorName)}</p>
+      ${coupon}`);
+
+    // The grid only has the thumbnail; swap in the full photo when it arrives.
+    // Hold on to *this* reveal's <img>: by the time a slow photo lands she may
+    // have closed this door and opened another one.
+    if (!door.photo) {
+      const img = overlay.querySelector('.adv-photo');
+      store.loadPhoto(day).then((photo) => {
+        if (photo && img && img.isConnected) img.src = photo;
+      }).catch(() => {});
+    }
+
+    overlay.onclick = async (e) => {
+      const act = e.target.closest('[data-act]');
+      if (!act) return;
+      if (act.dataset.act === 'close') return onClose();
+      if (act.dataset.act === 'redeem') {
+        // Stamp right away: offline, the write is queued and its promise only
+        // settles on reconnect, which would leave the button dead.
+        const slot = overlay.querySelector('.adv-coupon-act');
+        const before = slot.innerHTML;
+        stamp(day, 'redeemedAt');
+        slot.innerHTML =
+          `<span class="adv-stamp">Redeemed</span> <span class="adv-coupon-meta">${escapeHtml(authorName)} can see this.</span>`;
+        store.markRedeemed(day).catch(() => {
+          unstamp(day, 'redeemedAt');
+          if (slot.isConnected) slot.innerHTML = before;
+          toast('Couldn’t redeem — try again in a moment');
+        });
+      }
+    };
+  }
+
+  // ---------- editor (author) ----------
+
+  function readDraft(day) {
+    try { return JSON.parse(localStorage.getItem(DRAFT_KEY(day)) || 'null'); } catch (e) { return null; }
+  }
+  function writeDraft(day, draft) {
+    try {
+      // Words only — photos are too big for localStorage and easy to re-pick.
+      localStorage.setItem(DRAFT_KEY(day), JSON.stringify({ text: draft.text, caption: draft.caption, coupon: draft.coupon, couponOn: draft.couponOn }));
+    } catch (e) {}
+  }
+  function clearDraft(day) {
+    try { localStorage.removeItem(DRAFT_KEY(day)); } catch (e) {}
+  }
+
+  /** `draft` carries unsaved editor state across a preview round-trip. */
+  function openEditor(day, draft) {
+    const saved = doors.get(day) || null;
+    const d = draft || (() => {
+      const base = {
+        text: saved ? saved.text : '', caption: saved ? saved.caption : '',
+        coupon: saved ? saved.coupon : '', couponOn: !!(saved && saved.coupon),
+        photo: '', thumb: '', dirty: false,
+      };
+      const stored = readDraft(day);
+      return stored ? { ...base, ...stored, dirty: true } : base;
+    })();
+    const state = stateOf(day);
+    const status = {
+      empty: day <= unlockedCount(now())
+        ? 'This day has already unlocked. The door stays shut until you save.'
+        : `Stays locked for ${escapeHtml(recipientName)} until <b>Dec ${day}, 00:00</b>.`,
+      set: `Locked for ${escapeHtml(recipientName)} until <b>Dec ${day}, 00:00</b>.`,
+      live: `Live now — ${escapeHtml(recipientName)} hasn’t opened it yet.`,
+      seen: `<b>${escapeHtml(recipientName)} has opened this door.</b> Edits still show up.`,
+      used: `${escapeHtml(recipientName)} opened this door and <b>redeemed the coupon</b>.`,
+    }[state];
+    const shown = d.photo || (saved && saved.thumb) || '';
+
+    showOverlay(`
+      ${topBar(`Write door <b>${day}</b>`)}
+      <div class="adv-ed-label">Photo</div>
+      <button type="button" class="adv-ed-photo ${shown ? 'has' : ''}" data-act="pick">
+        ${shown ? `<img src="${escapeHtml(shown)}" alt=""><span class="adv-ed-change">Change photo</span>` : '＋ Choose a photo'}
+      </button>
+      <label class="adv-ed-label" for="adv-ed-cap">Caption <span>(optional)</span></label>
+      <input type="text" id="adv-ed-cap" maxlength="80" placeholder="where / when" value="${escapeHtml(d.caption)}">
+      <label class="adv-ed-label" for="adv-ed-text">Your words</label>
+      <textarea id="adv-ed-text" placeholder="Write something for ${escapeHtml(recipientName)}…">${escapeHtml(d.text)}</textarea>
+      <div class="adv-ed-row">
+        <span>🎟 Add a coupon</span>
+        <button type="button" class="adv-switch ${d.couponOn ? 'on' : ''}" data-act="coupon" role="switch" aria-checked="${d.couponOn}" aria-label="Add a coupon"></button>
+      </div>
+      <input type="text" id="adv-ed-coupon" maxlength="120" placeholder="Good for…" value="${escapeHtml(d.coupon)}" ${d.couponOn ? '' : 'hidden'}>
+      <div class="adv-ed-status">${status}</div>
+      <div class="adv-ed-actions">
+        <button type="button" class="adv-btn" data-act="preview">Preview</button>
+        <button type="button" class="adv-btn is-teal" data-act="save">Save door ${day}</button>
+      </div>`);
+
+    const el = (id) => overlay.querySelector(`#${id}`);
+    const sync = () => {
+      d.text = el('adv-ed-text').value;
+      d.caption = el('adv-ed-cap').value;
+      d.coupon = el('adv-ed-coupon').value;
+    };
+    overlay.oninput = () => { sync(); d.dirty = true; writeDraft(day, d); };
+
+    const pickPhoto = () => {
+      fileInput.value = '';
+      fileInput.onchange = async () => {
+        const file = fileInput.files && fileInput.files[0];
+        if (!file) return;
+        const btn = overlay.querySelector('.adv-ed-photo');
+        if (btn) btn.textContent = 'Preparing photo…';
+        try {
+          const out = await shrinkPhoto(file);
+          d.photo = out.photo;
+          d.thumb = out.thumb;
+          d.dirty = true;
+        } catch (err) {
+          toast(`${(err && err.message) || 'Couldn’t use that photo'} — try another one`);
+        }
+        sync();
+        if (overlay.classList.contains('on')) openEditor(day, d);
+      };
+      fileInput.click();
+    };
+
+    const save = async (btn) => {
+      sync();
+      const text = d.text.trim();
+      const hasPhoto = !!(d.photo || (saved && saved.thumb));
+      if (!hasPhoto || !text) { toast('Add a photo and a few words first'); return; }
+      if (d.couponOn && !d.coupon.trim()) { toast('Say what the coupon is good for'); return; }
+      if (globalThis.navigator && navigator.onLine === false) { toast('You’re offline — connect and try again'); return; }
+      btn.disabled = true;
+      btn.textContent = 'Saving…';
+      try {
+        const fields = { text, caption: d.caption.trim(), coupon: d.couponOn ? d.coupon.trim() : '' };
+        if (d.photo) { fields.photo = d.photo; fields.thumb = d.thumb; }
+        let timer;
+        await Promise.race([
+          store.saveDoor(day, fields),
+          new Promise((_, reject) => { timer = setTimeout(() => reject(Object.assign(new Error('slow'), { code: 'advent/slow' })), SAVE_TIMEOUT_MS); }),
+        ]).finally(() => clearTimeout(timer));
+        clearDraft(day);
+        await load().catch(() => {});
+        closeOverlay();
+        toast(day > unlockedCount(now()) ? `Saved · unlocks Dec ${day}` : `Saved · door ${day} is live`);
+      } catch (err) {
+        btn.disabled = false;
+        btn.textContent = `Save door ${day}`;
+        if (err && err.code === 'advent/slow') {
+          // With offline persistence the write is queued, not lost.
+          toast('Still sending — it will go through once you’re back online');
+        } else {
+          const why = err && err.code === 'permission-denied' ? 'not allowed (are the rules deployed?)' : (err && err.message) || 'unknown error';
+          toast(`Couldn’t save — ${why}`);
+        }
+      }
+    };
+
+    overlay.onclick = (e) => {
+      const act = e.target.closest('[data-act]');
+      if (!act) return;
+      switch (act.dataset.act) {
+        case 'close':
+          // Typed words survive as a draft; an unsaved photo does not.
+          if (d.photo && !globalThis.confirm('Close without saving? The new photo will be lost.')) return;
+          overlay.oninput = null;
+          return closeOverlay();
+        case 'pick':
+          return pickPhoto();
+        case 'coupon':
+          sync();
+          d.couponOn = !d.couponOn;
+          d.dirty = true;
+          writeDraft(day, d);
+          act.classList.toggle('on', d.couponOn);
+          act.setAttribute('aria-checked', String(d.couponOn));
+          el('adv-ed-coupon').hidden = !d.couponOn;
+          if (d.couponOn) el('adv-ed-coupon').focus();
+          return undefined;
+        case 'preview': {
+          sync();
+          const thumb = d.thumb || (saved && saved.thumb) || '';
+          if (!thumb || !d.text.trim()) { toast('Add a photo and a few words first'); return undefined; }
+          overlay.oninput = null;
+          return openReveal(day, {
+            preview: {
+              text: d.text.trim(), caption: d.caption.trim(), coupon: d.couponOn ? d.coupon.trim() : '',
+              thumb, photo: d.photo, redeemedAt: saved ? saved.redeemedAt : null,
+            },
+            onClose: () => openEditor(day, d),
+          });
+        }
+        case 'save':
+          return save(act);
+        default:
+          return undefined;
+      }
+    };
+  }
+
+  // ---------- door taps ----------
+
+  function nudge(el) {
+    el.classList.remove('is-nudged');
+    void el.offsetWidth; // restart the animation
+    el.classList.add('is-nudged');
+  }
+
+  grid.addEventListener('click', async (e) => {
+    let el = e.target.closest('.adv-door');
+    if (!el) return;
+    const day = Number(el.dataset.day);
+    if (isAuthor) return openEditor(day);
+
+    // Left open over midnight: this door unlocked after our last load, so what
+    // we hold for it is stale. Fetch before deciding what it is.
+    if (needsReload({ day, loadedCount, now: now() })) {
+      await load().catch(() => {});
+      renderGrid();
+      renderCard();
+      el = grid.querySelector(`.adv-door[data-day="${day}"]`);
+      if (!el) return undefined;
+    }
+
+    let state = stateOf(day);
+    // A shut door whose day has come may have been written since we last
+    // looked: check quietly (at most every few seconds) before answering.
+    if (state === 'locked' && day <= unlockedCount(now()) && Date.now() - lastPeek > 4000) {
+      lastPeek = Date.now();
+      await load().catch(() => {});
+      renderGrid();
+      renderCard();
+      el = grid.querySelector(`.adv-door[data-day="${day}"]`);
+      if (!el) return undefined;
+      state = stateOf(day);
+      // It just appeared: let it glow rather than fling it open under her finger.
+      if (state === 'ready') return undefined;
+    }
+    if (state === 'locked') {
+      // One answer for every shut door, whether it's a future day or simply
+      // not written yet: she shouldn't be able to tell which.
+      nudge(el);
+      patience = nextPatience(patience, Math.random());
+      return toast(PATIENCE[patience]);
+    }
+    if (state === 'opened') return openReveal(day);
+
+    // ready: swing the door open, remember that she opened it, then reveal.
+    if (el.classList.contains('is-opening')) return undefined;
+    el.classList.remove('is-ready');
+    el.classList.add('is-opening');
+    stamp(day, 'openedAt');
+    store.markOpened(day).catch(() => {}); // worst case it glows again next launch
+    setTimeout(() => openReveal(day), reducedMotion() ? 0 : 620);
+    return undefined;
+  });
+
+  screen.querySelector('[data-act="back"]').addEventListener('click', () => {
+    overlay.classList.remove('on');
+    onBack();
+  });
+
+  // ---------- public ----------
+
+  const opening = () => !!grid.querySelector('.is-opening');
+
+  async function refresh() {
+    try {
+      await load();
+    } catch (err) {
+      console.warn('Advent: could not load doors', err);
+    }
+    renderCard();
+    if (screen.classList.contains('active') && !overlay.classList.contains('on') && !opening()) renderGrid();
+  }
+
+  /** Show the calendar. `day` (author) jumps straight into that door's editor. */
+  async function open(day) {
+    overlay.classList.remove('on');
+    onOpen();
+    renderGrid();
+    if (isAuthor && day) openEditor(day);
+    try {
+      await load();
+      if (failed.size) toast('Some doors didn’t load — check your connection');
+    } catch (err) {
+      console.warn('Advent: could not load doors', err);
+      toast('Couldn’t load the calendar — check your connection');
+    }
+    if (!overlay.classList.contains('on') && !opening()) renderGrid();
+    renderCard();
+  }
+
+  return { refresh, open };
+}

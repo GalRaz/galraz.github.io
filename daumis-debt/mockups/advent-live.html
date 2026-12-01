@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Advent Calendar — Live Harness</title>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Righteous&display=swap">
+  <link rel="stylesheet" href="../css/style.css">
+  <style>
+    /* Harness chrome only — everything inside .frame is the real app CSS + JS. */
+    body { background: #e9e2d2; padding: 12px 0 40px; }
+    .harness {
+      max-width: 480px; margin: 0 auto 10px; padding: 0 14px;
+      display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center;
+      font-size: 0.78rem; color: #6d6455;
+    }
+    .harness b { color: var(--ink); }
+    .harness button { font: inherit; font-weight: 700; cursor: pointer; border: 2px solid var(--ink); background: #fff; border-radius: 999px; padding: 4px 11px; }
+    .harness button.on { background: var(--ink); color: #fff; }
+    .harness output { min-width: 50px; text-align: center; font-weight: 700; color: var(--ink); }
+    /* transform makes the frame the containing block for the app's fixed overlay + toast */
+    .frame { max-width: 480px; margin: 0 auto; transform: translateZ(0); border: 3px solid var(--ink); border-radius: 24px; overflow: clip; background: var(--bg); }
+    .frame .screen { min-height: 760px; }
+    #screen-dashboard { padding-bottom: 8px; }
+  </style>
+</head>
+<body>
+  <div class="harness">
+    <span><b>Harness</b> · real UI, in-memory data</span>
+    <span id="role"><button data-role="daum" class="on">Daum</button> <button data-role="gal">Gal (author)</button></span>
+    <span>today is <button id="dn" aria-label="Previous day">−</button> <output id="lbl"></output> <button id="up" aria-label="Next day">+</button></span>
+  </div>
+
+  <div class="frame">
+    <div id="screen-dashboard" class="screen active">
+      <div class="dashboard-header">
+        <h1 class="app-title">Daumi&rsquo;s Debt</h1>
+        <div class="header-actions"><button id="btn-advent" class="btn-icon hidden" aria-label="Advent calendar">🎄</button></div>
+      </div>
+      <div class="balance-card"><p class="balance-label">Sample balance</p><p class="balance-amount">¥4,280</p></div>
+      <div id="advent-card" class="hidden"></div>
+    </div>
+    <div id="screen-advent" class="screen"></div>
+  </div>
+
+  <script type="module">
+    import { createAdvent, shrinkPhoto } from '../js/advent.js';
+    import { memoryStore } from '../js/advent-store.js';
+    import { unlockDate } from '../js/advent-logic.js';
+
+    // Placeholder "photos": generated SVGs. Real photos never live in this repo.
+    const pic = (a, b, emoji) => 'data:image/svg+xml,' + encodeURIComponent(
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 500"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">` +
+      `<stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs>` +
+      `<rect width="400" height="500" fill="url(#g)"/><text x="200" y="290" font-size="150" text-anchor="middle">${emoji}</text></svg>`);
+    const P = [pic('#ffd9a8', '#ff9e8a', '🌅'), pic('#bfe9ff', '#8fb8ff', '🏔️'), pic('#ffe38a', '#ffb86b', '🍜'),
+      pic('#c9f2d0', '#7fd6b0', '🌿'), pic('#f6c8ff', '#b9a3ff', '🎡'), pic('#ffd0d0', '#ff9bb0', '🤳')];
+    const door = (i, text, extra = {}) => ({ text, caption: '', coupon: '', thumb: P[i], photo: P[i], ...extra });
+
+    // One store shared by both roles, so what "Gal" writes shows up for "Daum".
+    let store = memoryStore({ seed: {
+      1: door(0, 'Sample note one.\n\nA second paragraph, to check line breaks.', { caption: 'sample caption', openedAt: 1 }),
+      2: door(1, 'Sample note two.', { openedAt: 1 }),
+      3: door(2, 'Sample note with a coupon.', { coupon: 'Sample coupon', openedAt: 1, redeemedAt: 1 }),
+      5: door(3, 'Sample <b>not bold</b> & "quoted" — markup must show literally.', { coupon: 'Another sample coupon' }),
+      6: door(4, 'Written ahead of time.'),
+      7: door(5, 'Also written ahead.'),
+    } });
+
+    let role = 'daum';
+    let day = 5;
+
+    // Preview real doors without touching the database or the repo:
+    //   advent-live.html?from=http://localhost:8766
+    // loads door-NN.jpg + door-NN.txt (a last line "COUPON: …" becomes the
+    // coupon) from a folder served locally, through the same photo pipeline
+    // the editor uses, into the in-memory store.
+    const from = new URLSearchParams(location.search).get('from');
+    if (from) {
+      store = memoryStore();
+      let last = 0;
+      for (let n = 1; n <= 24; n++) {
+        const id = String(n).padStart(2, '0');
+        try {
+          const [img, txt] = await Promise.all([fetch(`${from}/door-${id}.jpg`), fetch(`${from}/door-${id}.txt`)]);
+          if (!img.ok || !txt.ok) continue;
+          const lines = (await txt.text()).trim().split('\n');
+          let coupon = '';
+          if (/^COUPON:/i.test(lines[lines.length - 1])) coupon = lines.pop().replace(/^COUPON:\s*/i, '').trim();
+          const { photo, thumb } = await shrinkPhoto(new File([await img.blob()], `door-${id}.jpg`, { type: 'image/jpeg' }));
+          await store.saveDoor(n, { text: lines.join('\n').trim(), caption: '', coupon, photo, thumb });
+          last = n;
+        } catch (err) {
+          console.warn(`door ${n} not loaded`, err);
+        }
+      }
+      day = Math.max(1, last);
+    }
+    const now = () => new Date(unlockDate(day).getTime() + 12 * 3600000); // midday on `day`
+    const show = (id) => ['screen-dashboard', 'screen-advent'].forEach((s) =>
+      document.getElementById(s).classList.toggle('active', s === id));
+
+    let advent;
+    function mount() {
+      show('screen-dashboard');
+      document.getElementById('lbl').textContent = 'Dec ' + day;
+      advent = createAdvent({
+        store, isAuthor: role === 'gal', authorName: 'Gal', recipientName: 'Daum', now,
+        onOpen: () => show('screen-advent'),
+        onBack: () => { show('screen-dashboard'); advent.refresh(); },
+      });
+      advent.refresh();
+      window.advent = advent; // for poking from the console
+    }
+
+    document.getElementById('role').addEventListener('click', (e) => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      role = b.dataset.role;
+      [...b.parentElement.children].forEach((x) => x.classList.toggle('on', x === b));
+      mount();
+    });
+    document.getElementById('dn').onclick = () => { day = Math.max(1, day - 1); mount(); };
+    document.getElementById('up').onclick = () => { day = Math.min(24, day + 1); mount(); };
+    mount();
+  </script>
+</body>
+</html>

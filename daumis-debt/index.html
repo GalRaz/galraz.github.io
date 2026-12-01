@@ -30,6 +30,7 @@
         <div class="dashboard-header">
           <h1 class="app-title">Daumi&rsquo;s Debt</h1>
           <div class="header-actions">
+            <button id="btn-advent" class="btn-icon hidden" aria-label="Advent calendar">🎄</button>
             <button id="btn-insights" class="btn-icon">📈</button>
             <button id="btn-settings" class="btn-icon">⚙️</button>
           </div>
@@ -43,6 +44,7 @@
           <div id="balance-breakdown" class="balance-breakdown hidden"></div>
           <p class="balance-hint hidden" id="balance-hint">tap to toggle currencies</p>
         </div>
+        <div id="advent-card" class="hidden"></div>
         <div id="otd-card" class="hidden"></div>
         <div id="duel-banner" class="duel-banner hidden">
           <p>⚔️ Weekly Duel available!</p>
@@ -260,6 +262,11 @@
           <div id="recurring-list"></div>
         </div>
         <div class="settings-group">
+          <label class="settings-label">Advent Calendar</label>
+          <p class="settings-hint">Twenty-four doors, December 2026</p>
+          <button id="btn-open-advent" class="btn btn-secondary">Open</button>
+        </div>
+        <div class="settings-group">
           <label class="settings-label">Export</label>
           <p class="settings-hint">Download your history as CSV</p>
           <button id="btn-export-csv" class="btn btn-secondary">Export CSV</button>
@@ -284,6 +291,9 @@
         </div>
       </div>
     </div>
+
+    <!-- Advent calendar screen (markup rendered by js/advent.js) -->
+    <div id="screen-advent" class="screen"></div>
 
     <!-- Duel screen -->
     <div id="screen-duel" class="screen">
