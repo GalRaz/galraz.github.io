@@ -9,10 +9,9 @@
 import {
   SLOTS, MAX_PHOTO_CHARS, unlockedCount, doorState, cardCopy, fitWithin, escapeHtml,
   entryVisible, applyLocalStamps, needsReload, PATIENCE, nextPatience,
+  PHOTO_ATTEMPTS, THUMB_EDGE,
 } from './advent-logic.js';
 
-const FULL_EDGE = 1400;
-const THUMB_EDGE = 320;
 const SAVE_TIMEOUT_MS = 20000;
 const DRAFT_KEY = (day) => `daumis-debt-advent-draft-${day}`;
 
@@ -51,10 +50,12 @@ export async function shrinkPhoto(file) {
     return canvas;
   };
 
-  const thumb = draw(THUMB_EDGE).toDataURL('image/jpeg', 0.7);
-  const full = draw(FULL_EDGE);
-  for (let q = 0.82; q > 0.41; q -= 0.08) {
-    const photo = full.toDataURL('image/jpeg', q);
+  const thumb = draw(THUMB_EDGE).toDataURL('image/jpeg', 0.74);
+  // Sharpest first; step down only as far as needed to fit one document.
+  const canvases = new Map();
+  for (const [edge, quality] of PHOTO_ATTEMPTS) {
+    if (!canvases.has(edge)) canvases.set(edge, draw(edge));
+    const photo = canvases.get(edge).toDataURL('image/jpeg', quality);
     if (photo.length <= MAX_PHOTO_CHARS) return { photo, thumb };
   }
   throw new Error('That photo is too big to store');
@@ -377,6 +378,16 @@ export function createAdvent({
         <button type="button" class="adv-btn" data-act="preview">Preview</button>
         <button type="button" class="adv-btn is-teal" data-act="save">Save door ${day}</button>
       </div>`);
+
+    // A saved door only carries its small grid thumbnail. Swap in the stored
+    // photo so the author sees it as sharp as the recipient will, instead of a
+    // thumbnail stretched across the editor.
+    if (!d.photo && saved && saved.thumb) {
+      const img = overlay.querySelector('.adv-ed-photo img');
+      store.loadPhoto(day).then((photo) => {
+        if (photo && img && img.isConnected) img.src = photo;
+      }).catch(() => {});
+    }
 
     const el = (id) => overlay.querySelector(`#${id}`);
     const sync = () => {

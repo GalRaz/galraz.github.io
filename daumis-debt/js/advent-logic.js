@@ -7,6 +7,17 @@ export const UNLOCK_OFFSET_HOURS = 9;
 export const AUTHOR_EMAIL = 'galraz@gmail.com';
 // Firestore caps a document at 1 MiB; keep the photo data URL well under it.
 export const MAX_PHOTO_CHARS = 900000;
+// [long edge in px, JPEG quality], tried in order: the first result that fits
+// under MAX_PHOTO_CHARS is stored. 2048px is comfortably more than a phone
+// shows at full width (about 1300px), so there is room to zoom; the last steps
+// are the fallback for unusually detailed photos.
+export const PHOTO_ATTEMPTS = [
+  [2048, 0.86], [2048, 0.8], [2048, 0.74],
+  [1600, 0.82], [1600, 0.74],
+  [1400, 0.74], [1400, 0.66], [1400, 0.58], [1400, 0.5], [1400, 0.42],
+];
+// Thumbnails fill doors up to ~170 CSS px (the big 24), i.e. ~510 device px.
+export const THUMB_EDGE = 480;
 
 const DAY_MS = 86400000;
 // The dashboard card disappears after Jan 6; the calendar stays in Settings.

@@ -3,6 +3,7 @@
 import {
   SLOTS, doorId, unlockDate, unlockedCount, doorState, cardCopy, fitWithin, escapeHtml,
   entryVisible, applyLocalStamps, needsReload, PATIENCE, nextPatience,
+  PHOTO_ATTEMPTS, THUMB_EDGE, MAX_PHOTO_CHARS,
 } from './advent-logic.js';
 import assert from 'node:assert/strict';
 
@@ -166,6 +167,28 @@ test('nextPatience never repeats the line she just saw and stays in range', () =
       assert.notEqual(i, prev);
     }
   }
+});
+
+// --- Photo quality: the sharpest version that still fits one Firestore document ---
+
+test('photos are tried at 2048px first, well above a phone screen', () => {
+  assert.equal(PHOTO_ATTEMPTS[0][0], 2048);
+  assert.ok(PHOTO_ATTEMPTS[0][1] >= 0.85);
+  assert.ok(THUMB_EDGE >= 480);
+});
+
+test('photo attempts only ever step down, and end at the old safe floor', () => {
+  for (let i = 1; i < PHOTO_ATTEMPTS.length; i++) {
+    const [edge, q] = PHOTO_ATTEMPTS[i];
+    const [prevEdge, prevQ] = PHOTO_ATTEMPTS[i - 1];
+    assert.ok(edge <= prevEdge, `edge never grows at step ${i}`);
+    if (edge === prevEdge) assert.ok(q < prevQ, `quality drops within an edge at step ${i}`);
+  }
+  assert.deepEqual(PHOTO_ATTEMPTS[PHOTO_ATTEMPTS.length - 1], [1400, 0.42]);
+});
+
+test('the size cap leaves headroom under Firestore\'s 1 MiB document limit', () => {
+  assert.ok(MAX_PHOTO_CHARS <= 1000000);
 });
 
 console.log(`\n${passed} passed`);
