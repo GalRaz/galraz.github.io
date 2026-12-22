@@ -1,74 +1,26 @@
 {
-  "date": "2026-12-21",
-  "generated_at": "2026-12-21T23:08:37Z",
-  "theme_notes": "Trump/Putin holiday ceasefire talks, Houthi missiles and the Iran conflict, a rattled stock market (Dow drop), a Microsoft-flaw government hack, and the College Football Playoff/Christmas week.",
+  "date": "2026-12-22",
+  "generated_at": "2026-12-22T23:10:00Z",
+  "theme_notes": "Trump and Putin's holiday ceasefire, Time naming Anthropic's Dario Amodei Person of the Year, Jalen Brunson as Time's Athlete of the Year, the Lakers selling for ~$12.5B, Jay-Z's Super Bowl halftime gig, and Tesla/SpaceX calling off the Musk megamerger.",
   "settled": [
-    "Even steven. Putin and Ukraine couldn't manage that with a holiday ceasefire.",
-    "Zero balance. The only thing in your relationship that's been stable all year.",
-    "Settled up. Quick, before the Dow notices and panics."
+    "Settled up. Longer-lasting than the Trump-Putin holiday ceasefire, which is a low bar.",
+    "Even Steven. Tesla and SpaceX couldn't merge, but you two managed to break even.",
+    "Zero balance. Time's Person of the Year is a chatbot CEO and you still can't make this relationship interesting."
   ],
   "youOwe": [
-    [
-      "You owe less than a Christmas card from your dentist. Pay it.",
-      "Under $50. Even a Houthi missile costs more to miss.",
-      "A ceasefire has lasted longer than your excuse for not paying."
-    ],
-    [
-      "Your debt has been extended, like Putin's holiday ceasefire. Nobody believes either.",
-      "Your portfolio fell 500 points and you still found money for this?",
-      "You owe enough that Saudi air defense would take notice."
-    ],
-    [
-      "That's a Microsoft flaw of a budget. Patch it.",
-      "Your credit score just read the Dow headline and relates.",
-      "Hackers hit 80 agencies. You hit one partner. Same energy, smaller pay."
-    ],
-    [
-      "Your debt is the Dow today: down, and everyone's pretending it's a correction.",
-      "Trump would call this 'a very good deal.' Your partner would call a lawyer.",
-      "Illinois is No. 1 again after 21 years. You're No. 1 at stalling."
-    ],
-    [
-      "This much debt needs its own ceasefire negotiation, mediated by a stranger.",
-      "You owe so much, Georgia's offense would punt on collecting.",
-      "At this level, you're a geopolitical risk. Allies are issuing statements."
-    ],
-    [
-      "You owe enough to fund a missile defense system. A decent one.",
-      "The Iran conflict has a clearer exit strategy than your repayment plan.",
-      "Your partner is now a sovereign creditor. Expect sanctions and passive-aggressive texts."
-    ]
+    ["You owe less than a Heisman finalist's lunch. Pay up before it's a story.", "Small debt. Putin extended a ceasefire on shakier promises than yours.", "Pocket change. Jay-Z wouldn't even clear his throat for that."],
+    ["Dario Amodei is Person of the Year and you can't manage a Venmo request.", "This debt has a ceasefire's shelf life: announced loudly, violated by Tuesday.", "Jalen Brunson carried the Knicks. Carry your half of the dinner."],
+    ["You're running a deficit like a G20 nobody trusts. Pay your partner.", "Tesla and SpaceX called off their merger. Your partner is considering the same with you.", "Oil hit a four-month low. Your credibility hit a lifetime low."],
+    ["Jay-Z can headline a Super Bowl. You can't headline a Venmo payment.", "You owe enough to make the Buss family say 'we'll sell.'", "At this rate the Lakers sell for less than your guilt."],
+    ["Elon couldn't merge his companies, but your finances are merging with a black hole.", "This debt has more zeros than the Lakers' Kushner-Iger deal wishes it had commas.", "Time named an AI CEO Person of the Year. An AI would have paid by now."],
+    ["You owe Lakers-sale money. Your partner is Josh Kushner and Bob Iger combined, and unimpressed.", "Even the holiday ceasefire has been honored longer than your 'I'll Venmo you tomorrow.'", "Your debt is now a geopolitical risk. Macron is convening a coalition in Paris."]
   ],
   "theyOwe": [
-    [
-      "They owe you pocket change. The kind Putin would call 'a concession.'",
-      "Small debt, big grudge. Classic holiday ceasefire.",
-      "Under $50. Collect it before they claim it fell in the Dow."
-    ],
-    [
-      "They owe you more than a Dow drop's worth of dignity. Almost.",
-      "Their repayment plan is as reliable as a holiday ceasefire.",
-      "They keep saying 'extended.' So did Trump. Look how that's going."
-    ],
-    [
-      "They owe you enough to fix a Microsoft zero-day. Sadly nobody does.",
-      "Their wallet got hacked and you're the only government agency left.",
-      "Collect now, or watch it end up on a market correction."
-    ],
-    [
-      "Their debt has become a hostage situation. You're negotiating from a weak position.",
-      "They're sending you vague statements about peace. Send an invoice.",
-      "Illinois took 21 years to reach No. 1. Don't wait that long to get paid."
-    ],
-    [
-      "They owe you enough that the Saudi air defense should intercept it.",
-      "This debt has more drama than a CFP bracket and worse odds.",
-      "You're not creditors. You're a UN envoy with a Venmo account."
-    ],
-    [
-      "They owe you a small nation's GDP. Time to declare sanctions.",
-      "Missiles are cheaper than this debt. Consider your options.",
-      "At this level, demand a ceasefire, collateral, and a sit-down with Trump."
-    ]
+    ["They owe you less than Brunson makes per dribble. Collect anyway.", "A tiny debt, like Putin's ceasefire intentions.", "Small enough to ignore. Petty enough to bring up at Christmas."],
+    ["They're Person of the Year in their own mind and still owe you money.", "Your partner's IOU has the staying power of a holiday ceasefire.", "Brunson never missed a clutch moment. Your partner keeps missing Venmo."],
+    ["Your partner treats your money like the G20 treats Trump: smiles, then ignores it.", "They called off paying you like Tesla and SpaceX called off the wedding.", "Oil's at a four-month low. So is your faith in their promises."],
+    ["Jay-Z has a halftime show. Your partner has a halftime excuse.", "Their debt is big enough to buy a Lakers season ticket and a regret.", "The Buss family sold. You should consider selling this relationship's equity."],
+    ["They owe you enough to fund a megamerger nobody wants.", "Time named an AI CEO Person of the Year. Your partner is still Person of the Year in Delinquency.", "This debt has more drama than the Tesla-SpaceX breakup."],
+    ["They owe you a stake in the Lakers. At least the franchise has Kushner-and-Iger-level backing.", "You'll see this money right after Putin's ceasefire turns into permanent peace.", "Your partner's debt has its own Time cover. Heisman voters are watching."]
   ]
 }
