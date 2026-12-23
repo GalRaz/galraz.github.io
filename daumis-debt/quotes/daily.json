@@ -1,26 +1,74 @@
 {
-  "date": "2026-12-22",
-  "generated_at": "2026-12-22T23:10:00Z",
-  "theme_notes": "Trump and Putin's holiday ceasefire, Time naming Anthropic's Dario Amodei Person of the Year, Jalen Brunson as Time's Athlete of the Year, the Lakers selling for ~$12.5B, Jay-Z's Super Bowl halftime gig, and Tesla/SpaceX calling off the Musk megamerger.",
+  "date": "2026-12-23",
+  "generated_at": "2026-12-23T23:08:48Z",
+  "theme_notes": "Senate leaving town without passing the defense bill, the Russia-Ukraine holiday ceasefire and prisoner swaps, oil at a four-month low, the Knicks' NBA title White House trip, and a Kardashian gummy brand selling for $1B.",
   "settled": [
-    "Settled up. Longer-lasting than the Trump-Putin holiday ceasefire, which is a low bar.",
-    "Even Steven. Tesla and SpaceX couldn't merge, but you two managed to break even.",
-    "Zero balance. Time's Person of the Year is a chatbot CEO and you still can't make this relationship interesting."
+    "Settled up. The Senate couldn't manage that with a whole year.",
+    "Zero balance. Rarer than a Russia-Ukraine ceasefire that holds.",
+    "Even steven. Enjoy it more than Congress enjoys its recess."
   ],
   "youOwe": [
-    ["You owe less than a Heisman finalist's lunch. Pay up before it's a story.", "Small debt. Putin extended a ceasefire on shakier promises than yours.", "Pocket change. Jay-Z wouldn't even clear his throat for that."],
-    ["Dario Amodei is Person of the Year and you can't manage a Venmo request.", "This debt has a ceasefire's shelf life: announced loudly, violated by Tuesday.", "Jalen Brunson carried the Knicks. Carry your half of the dinner."],
-    ["You're running a deficit like a G20 nobody trusts. Pay your partner.", "Tesla and SpaceX called off their merger. Your partner is considering the same with you.", "Oil hit a four-month low. Your credibility hit a lifetime low."],
-    ["Jay-Z can headline a Super Bowl. You can't headline a Venmo payment.", "You owe enough to make the Buss family say 'we'll sell.'", "At this rate the Lakers sell for less than your guilt."],
-    ["Elon couldn't merge his companies, but your finances are merging with a black hole.", "This debt has more zeros than the Lakers' Kushner-Iger deal wishes it had commas.", "Time named an AI CEO Person of the Year. An AI would have paid by now."],
-    ["You owe Lakers-sale money. Your partner is Josh Kushner and Bob Iger combined, and unimpressed.", "Even the holiday ceasefire has been honored longer than your 'I'll Venmo you tomorrow.'", "Your debt is now a geopolitical risk. Macron is convening a coalition in Paris."]
+    [
+      "You owe pocket change. Congress has failed on bigger numbers and still gone home.",
+      "Tiny debt. A Kardashian gummy brand sells for $1B and you can't cover this?",
+      "You owe less than a gallon of gas now that oil's cheap. No excuses."
+    ],
+    [
+      "Pay up. The Senate adjourned without a defense bill and even they feel bad about it.",
+      "The Knicks won a title and you still can't win a Venmo request.",
+      "Your debt has a holiday ceasefire. Your partner does not."
+    ],
+    [
+      "This debt moves slower than the Senate and has less to show for it.",
+      "You owe enough to be a Kardashian supplement's first customer. Gummies not included.",
+      "A prisoner swap would be easier to negotiate than this tab."
+    ],
+    [
+      "You owe enough that Witkoff and Kushner should be flown in to mediate.",
+      "That's Knicks playoff ticket money. You're not even a Knicks fan.",
+      "Your partner's patience is a ceasefire. Those expire."
+    ],
+    [
+      "You owe more than the average country's defense budget minus what the Senate approved. Which is zero.",
+      "At this point sell the gummy brand. Oh wait, it's not yours. Pay anyway.",
+      "This tab needs a bipartisan deal. Nobody is bipartisan anymore."
+    ],
+    [
+      "You owe a billion-dollar gummy brand's worth of guilt. Pay before the White House invites you.",
+      "Oil's at a four-month low and your credit is at an all-time one.",
+      "This debt will outlast the Ukraine war, the NDAA, and your dignity."
+    ]
   ],
   "theyOwe": [
-    ["They owe you less than Brunson makes per dribble. Collect anyway.", "A tiny debt, like Putin's ceasefire intentions.", "Small enough to ignore. Petty enough to bring up at Christmas."],
-    ["They're Person of the Year in their own mind and still owe you money.", "Your partner's IOU has the staying power of a holiday ceasefire.", "Brunson never missed a clutch moment. Your partner keeps missing Venmo."],
-    ["Your partner treats your money like the G20 treats Trump: smiles, then ignores it.", "They called off paying you like Tesla and SpaceX called off the wedding.", "Oil's at a four-month low. So is your faith in their promises."],
-    ["Jay-Z has a halftime show. Your partner has a halftime excuse.", "Their debt is big enough to buy a Lakers season ticket and a regret.", "The Buss family sold. You should consider selling this relationship's equity."],
-    ["They owe you enough to fund a megamerger nobody wants.", "Time named an AI CEO Person of the Year. Your partner is still Person of the Year in Delinquency.", "This debt has more drama than the Tesla-SpaceX breakup."],
-    ["They owe you a stake in the Lakers. At least the franchise has Kushner-and-Iger-level backing.", "You'll see this money right after Putin's ceasefire turns into permanent peace.", "Your partner's debt has its own Time cover. Heisman voters are watching."]
+    [
+      "They owe you pocket change. Even Congress would call that petty.",
+      "Small debt. Collect it before it gets a Kardashian endorsement.",
+      "They owe you less than a gallon of gas. Cheap oil, cheaper partner."
+    ],
+    [
+      "They owe you a chunk. The Senate would've filibustered paying it too.",
+      "The Knicks won it all. Your partner can't win back your twenties.",
+      "Their debt has a holiday ceasefire. Your patience doesn't."
+    ],
+    [
+      "Getting this out of them is like passing a defense bill: all-night session, no result.",
+      "They owe you gummy-brand seed money. Where's your cut?",
+      "A prisoner swap would be faster. Offer them a trade."
+    ],
+    [
+      "Send Witkoff and Kushner. This needs a mediator and a restraining order.",
+      "They owe you a Knicks courtside seat and still say 'next week'.",
+      "Their promises are a ceasefire: announced loudly, violated quietly."
+    ],
+    [
+      "They owe more than the Senate's attendance record explains. Invoice the White House.",
+      "A partner who owes this much should be sold for $1B like a gummy brand.",
+      "Their debt is the real unfunded mandate. Go collect."
+    ],
+    [
+      "They owe you a billion-dollar-gummy-brand's worth of nerve. Hit them.",
+      "Oil's at a four-month low. Their credit is at a lifetime one.",
+      "This will outlast the Ukraine war. File it under 'geopolitical.'"
+    ]
   ]
 }
