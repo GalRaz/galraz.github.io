@@ -2729,19 +2729,24 @@ body.sync-done::before {
 .adv-collage { margin: 2px -22px 30px; display: grid; gap: 6px; }
 .adv-collage[hidden], .adv-collage.is-waiting { display: none; }
 .adv-paper.is-unfolding ~ .adv-collage { animation: advInk 0.9s ease-out 2.1s both; }
-.adv-row { overflow: hidden; padding: 9px 0 11px; }
-.adv-track {
-  display: flex; width: max-content;
-  animation: advMarquee calc(var(--n, 6) * 6.5s) linear infinite;
+/* Rows are moved by script (drift, drag, flick). Up-and-down swipes still
+   scroll the letter; sideways ones belong to the row. */
+.adv-row {
+  overflow: hidden; padding: 9px 0 11px; touch-action: pan-y; cursor: grab;
+  -webkit-user-select: none; user-select: none;
 }
-.adv-row.is-reverse .adv-track { animation-direction: reverse; }
-.adv-row:active .adv-track { animation-play-state: paused; }
+.adv-row.is-grabbed { cursor: grabbing; }
+.adv-track { display: flex; width: max-content; will-change: transform; }
 .adv-tile {
-  flex: none; height: 138px; margin-right: 12px; padding: 5px; cursor: zoom-in;
+  flex: none; height: 138px; margin-right: 12px; padding: 5px; cursor: inherit;
   background: #fff; border: 2.5px solid var(--ink); border-radius: 6px; box-shadow: 3px 3px 0 var(--ink);
   transform: rotate(var(--tilt, 0deg)); -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
 }
-.adv-tile img { display: block; height: 100%; width: auto; border-radius: 2px; }
+.adv-tile img {
+  display: block; height: 100%; width: auto; border-radius: 2px;
+  pointer-events: none; -webkit-user-drag: none;
+}
 .adv-zoom {
   position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 320;
   display: grid; place-items: center; padding: 18px; cursor: zoom-out;
@@ -2764,7 +2769,6 @@ body.sync-done::before {
 @keyframes advEnvIn { from { transform: translateY(26px) scale(0.86); opacity: 0; } }
 @keyframes advSeal { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.12); } }
 @keyframes advUnfold { from { transform: translateY(46px) scaleY(0.55); opacity: 0; } }
-@keyframes advMarquee { to { transform: translateX(-50%); } }
 @keyframes advInk { from { opacity: 0; transform: translateY(8px); } }
 @keyframes advWiggle {
   0%, 86%, 100% { transform: rotate(0); }
@@ -2779,8 +2783,5 @@ body.sync-done::before {
   .adv-env, .adv-env > span, .adv-paper, .adv-paper-p, .adv-paper .adv-sign, .adv-paper .adv-polaroid {
     animation: none !important; transition-duration: 0.01ms !important;
   }
-  /* No drifting: the rows become ordinary sideways scrollers. */
-  .adv-track { animation: none !important; }
-  .adv-row { overflow-x: auto; }
   .adv-collage, .adv-zoom { animation: none !important; }
 }

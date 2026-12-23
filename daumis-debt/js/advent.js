@@ -10,6 +10,7 @@ import {
   SLOTS, MAX_PHOTO_CHARS, unlockedCount, doorState, cardCopy, fitWithin, escapeHtml,
   entryVisible, applyLocalStamps, needsReload, PATIENCE, nextPatience,
   PHOTO_ATTEMPTS, THUMB_EDGE, FINALE_DAY, letterParagraphs, collageRows,
+  DRIFT_SPEED, wrapOffset, driftStep,
 } from './advent-logic.js';
 
 const SAVE_TIMEOUT_MS = 20000;
@@ -82,6 +83,84 @@ export async function shrinkTo(file, edge, quality = 0.8) {
 }
 
 const reducedMotion = () => !!(globalThis.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+const MAX_FLING = 2600; // px/s
+
+/**
+ * Set the collage rows moving. Each row drifts on its own, alternate rows in
+ * opposite directions; a finger can rest on one to stop it, drag it either
+ * way, and flick it — it coasts, then settles back into its drift. A plain tap
+ * still reaches the photo underneath. Stops by itself once the wall is gone.
+ */
+function driftRows(wall) {
+  const still = reducedMotion(); // no drifting on its own, but still draggable
+  const rows = [...wall.querySelectorAll('.adv-row')].map((row, r) => {
+    const track = row.firstElementChild;
+    const base = still ? 0 : (r % 2 ? 1 : -1) * DRIFT_SPEED;
+    const s = {
+      track, base, x: 0, v: base, span: 0,
+      pointer: null, held: false, dragging: false,
+      startX: 0, startY: 0, lastX: 0, lastT: 0, fling: 0, draggedAt: -1e9,
+    };
+    const measure = () => { s.span = track.scrollWidth / 2; };
+    measure();
+    if (typeof ResizeObserver === 'function') new ResizeObserver(measure).observe(track);
+    else s.measure = measure;
+
+    row.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      s.pointer = e.pointerId; s.held = true; s.dragging = false; s.fling = 0;
+      s.startX = s.lastX = e.clientX; s.startY = e.clientY; s.lastT = e.timeStamp;
+    });
+    row.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== s.pointer) return;
+      if (!s.dragging) {
+        const dx = e.clientX - s.startX; const dy = e.clientY - s.startY;
+        if (Math.abs(dx) < 6 || Math.abs(dx) < Math.abs(dy)) return;
+        s.dragging = true;
+        row.classList.add('is-grabbed');
+        try { row.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ }
+      }
+      const dx = e.clientX - s.lastX;
+      const dt = Math.max(1, e.timeStamp - s.lastT);
+      s.x = wrapOffset(s.x + dx, s.span);
+      s.fling = 0.6 * (dx / dt) * 1000 + 0.4 * s.fling;
+      s.lastX = e.clientX; s.lastT = e.timeStamp;
+    });
+    const release = (e) => {
+      if (e.pointerId !== s.pointer) return;
+      s.pointer = null; s.held = false;
+      if (!s.dragging) return;
+      s.dragging = false;
+      row.classList.remove('is-grabbed');
+      // A finger that paused before lifting lets go gently; a flick carries on.
+      const flicked = e.type === 'pointerup' && e.timeStamp - s.lastT < 90;
+      s.v = flicked ? Math.max(-MAX_FLING, Math.min(MAX_FLING, s.fling)) : 0;
+      s.draggedAt = e.timeStamp;
+    };
+    row.addEventListener('pointerup', release);
+    row.addEventListener('pointercancel', release);
+    // The click that ends a drag is not a tap on a photo.
+    row.addEventListener('click', (e) => {
+      if (e.timeStamp - s.draggedAt < 400) { e.stopPropagation(); e.preventDefault(); }
+    }, true);
+    return s;
+  });
+
+  let last = 0;
+  const frame = (t) => {
+    if (!wall.isConnected) return;
+    const dt = last ? Math.min(0.05, (t - last) / 1000) : 0;
+    last = t;
+    for (const s of rows) {
+      if (s.measure) s.measure();
+      if (!s.dragging) Object.assign(s, driftStep(s, { base: s.base, span: s.span, dt, held: s.held }));
+      s.track.style.transform = `translate3d(${s.x.toFixed(2)}px,0,0)`;
+    }
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+}
 
 export function createAdvent({
   store, isAuthor, authorName = 'Your person', recipientName = 'your partner',
@@ -340,7 +419,7 @@ export function createAdvent({
         ${door.collage ? `<section class="adv-collage ${sealed ? 'is-waiting' : ''}" aria-label="Photos" hidden></section>` : ''}`, { letter: true });
 
       // The photo wall after the letter: rows of small prints drifting past
-      // in opposite directions. Loaded on its own so the letter never waits.
+      // in opposite directions, that she can grab and fling. Loaded on its own so the letter never waits.
       const wall = overlay.querySelector('.adv-collage');
       if (wall) {
         store.loadCollage(day, door.collage).then((photos) => {
@@ -351,9 +430,10 @@ export function createAdvent({
               `<button type="button" class="adv-tile" data-act="zoom" style="--tilt:${(((i + r) % 3) - 1) * 1.6}deg"><img src="${escapeHtml(p)}" alt=""></button>`
             )).join('');
             // Each row twice over, so the track loops without a seam.
-            return `<div class="adv-row ${r % 2 ? 'is-reverse' : ''}" style="--n:${row.length}"><div class="adv-track">${tiles}${tiles}</div></div>`;
+            return `<div class="adv-row"><div class="adv-track">${tiles}${tiles}</div></div>`;
           }).join('');
           wall.hidden = false;
+          driftRows(wall);
         }).catch(() => {});
       }
     } else {

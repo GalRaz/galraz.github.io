@@ -205,6 +205,32 @@ export function collageRows(items, rows) {
   return items.length ? out : [];
 }
 
+// How fast a collage row drifts on its own (px/s), and how quickly a flicked
+// row settles back into that drift (per second).
+export const DRIFT_SPEED = 24;
+const DRIFT_EASE = 2.2;
+
+/**
+ * A collage row is its photos twice over, `span` px each, so any offset can
+ * be folded into (-span, 0] without a visible jump.
+ */
+export function wrapOffset(x, span) {
+  if (!(span > 0)) return 0;
+  const m = x % span;
+  return m > 0 ? m - span : m;
+}
+
+/**
+ * One frame of a collage row: `x` is its offset in px, `v` its speed in px/s.
+ * Left alone the speed eases back to `base`, the row's own drift, so a flick
+ * coasts and then settles. A resting finger (`held`) stops it dead.
+ */
+export function driftStep({ x, v }, { base, span, dt, held = false }) {
+  if (held) return { x, v: 0 };
+  const next = v + (base - v) * Math.min(1, dt * DRIFT_EASE);
+  return { x: wrapOffset(x + next * dt, span), v: next };
+}
+
 /** Scale (w, h) so the long edge is at most `max`. Never upscales. */
 export function fitWithin(w, h, max) {
   const scale = Math.min(1, max / Math.max(w, h));

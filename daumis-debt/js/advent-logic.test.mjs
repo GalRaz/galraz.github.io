@@ -4,7 +4,7 @@ import {
   SLOTS, doorId, unlockDate, unlockedCount, doorState, cardCopy, fitWithin, escapeHtml,
   entryVisible, applyLocalStamps, needsReload, PATIENCE, nextPatience,
   PHOTO_ATTEMPTS, THUMB_EDGE, MAX_PHOTO_CHARS, FINALE_DAY, letterParagraphs,
-  collageId, collageRows,
+  collageId, collageRows, wrapOffset, driftStep,
 } from './advent-logic.js';
 import assert from 'node:assert/strict';
 
@@ -234,6 +234,34 @@ test('collageRows never makes empty rows, and copes with nothing', () => {
   assert.deepEqual(collageRows(['a', 'b'], 3), [['a'], ['b']]);
   assert.deepEqual(collageRows([], 3), []);
   assert.deepEqual(collageRows(['a'], 1), [['a']]);
+});
+
+test('wrapOffset keeps a looping row within one span, whichever way it is pushed', () => {
+  assert.equal(wrapOffset(-30, 100), -30);
+  assert.equal(wrapOffset(-130, 100), -30);
+  assert.equal(wrapOffset(30, 100), -70);
+  assert.equal(wrapOffset(230, 100), -70);
+  assert.equal(wrapOffset(-100, 100) + 0, 0);
+  assert.equal(wrapOffset(50, 0), 0); // not measured yet
+});
+
+test('driftStep drifts at the row\'s own speed when left alone', () => {
+  const next = driftStep({ x: -10, v: -24 }, { base: -24, span: 500, dt: 0.5 });
+  assert.equal(next.v, -24);
+  assert.equal(next.x, -22);
+});
+
+test('driftStep lets a flick coast and settle back into the drift', () => {
+  let s = { x: 0, v: 900 };
+  const first = driftStep(s, { base: -24, span: 500, dt: 0.016 });
+  assert.ok(first.v < 900 && first.v > 800, 'still coasting the way it was flicked');
+  for (let i = 0; i < 600; i++) s = driftStep(s, { base: -24, span: 500, dt: 0.016 });
+  assert.ok(Math.abs(s.v - -24) < 0.01, 'back to drifting');
+  assert.ok(s.x <= 0 && s.x > -500);
+});
+
+test('driftStep holds a row still under a resting finger', () => {
+  assert.deepEqual(driftStep({ x: -40, v: -24 }, { base: -24, span: 500, dt: 0.016, held: true }), { x: -40, v: 0 });
 });
 
 console.log(`\n${passed} passed`);
