@@ -334,7 +334,6 @@ export function createAdvent({
         <article class="adv-paper ${sealed ? 'is-waiting' : ''}">
           <p class="adv-paper-date">December 24, 2026</p>
           ${paragraphs}
-          <p class="adv-sign">— ${escapeHtml(authorName)}</p>
           ${src ? polaroid : ''}
           ${coupon}
         </article>
@@ -487,7 +486,7 @@ export function createAdvent({
       <input type="text" id="adv-ed-cap" maxlength="80" placeholder="where / when" value="${escapeHtml(d.caption)}">
       <label class="adv-ed-label" for="adv-ed-text">${day === FINALE_DAY ? 'Your letter' : 'Your words'}</label>
       <textarea id="adv-ed-text" class="${day === FINALE_DAY ? 'is-letter' : ''}" placeholder="Write something for ${escapeHtml(recipientName)}…">${escapeHtml(d.text)}</textarea>
-      ${day === FINALE_DAY ? '<p class="adv-ed-hint">The last door opens as a letter: a sealed envelope first, then your words on paper, then the photo if you add one. Leave a blank line between paragraphs. Preview plays the whole thing.</p>' : ''}
+      ${day === FINALE_DAY ? '<p class="adv-ed-hint">The last door opens as a letter: a sealed envelope first, then your words on paper, then the photo if you add one. Leave a blank line between paragraphs and sign it yourself — nothing is added after your last line. Preview plays the whole thing.</p>' : ''}
       ${day === FINALE_DAY && saved && saved.collage ? `<p class="adv-ed-hint">A collage of ${saved.collage} photos follows the letter.</p>` : ''}
       <div class="adv-ed-row">
         <span>🎟 Add a coupon</span>
