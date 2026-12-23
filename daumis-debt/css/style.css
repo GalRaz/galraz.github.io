@@ -2620,6 +2620,122 @@ body.sync-done::before {
 }
 .adv-toast.on { transform: translate(-50%, 0); }
 
+/* --- Door 24, the finale ---
+   The other doors ripple, then the last door opens as a letter: a sealed
+   envelope on the night sky, and a sheet of paper that unfolds out of it. */
+.adv-door.is-ripple {
+  z-index: 3;
+  animation: advRipple 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+  animation-delay: var(--d, 0ms);
+}
+
+.adv-overlay.is-letter {
+  color: var(--cream);
+  background-color: var(--pine);
+  background-image:
+    radial-gradient(circle, rgba(255, 255, 255, 0.34) 1.4px, transparent 1.8px),
+    radial-gradient(circle, rgba(255, 255, 255, 0.3) 1px, transparent 1.4px),
+    radial-gradient(circle, rgba(255, 255, 255, 0.38) 2px, transparent 2.4px);
+  background-size: 70px 90px, 43px 61px, 131px 149px;
+}
+.adv-overlay.is-letter .adv-ov-day b { color: var(--sunny); }
+.adv-overlay.is-letter .adv-ov-top .btn-icon { color: var(--ink); }
+
+.adv-env-stage {
+  min-height: calc(100dvh - 190px);
+  display: grid; place-content: center; justify-items: center; gap: 26px;
+}
+.adv-env-stage[hidden] { display: none; }
+.adv-env {
+  position: relative; width: min(290px, 78vw); aspect-ratio: 3 / 2;
+  padding: 0; border: 0; background: none; cursor: pointer;
+  font: inherit; color: inherit;
+  perspective: 900px; -webkit-tap-highlight-color: transparent;
+  animation: advEnvIn 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.15) both;
+}
+.adv-env > span { position: absolute; display: block; }
+.adv-env-back {
+  inset: 0; z-index: 1;
+  background: #dcc79a; border: 2.5px solid var(--ink); border-radius: 10px;
+  box-shadow: 6px 6px 0 var(--ink);
+}
+.adv-env-sheet {
+  z-index: 2; left: 8%; right: 8%; top: 10%; bottom: 10%;
+  background:
+    repeating-linear-gradient(transparent 0 15px, rgba(38, 34, 31, 0.1) 15px 16px) 0 18px / 100% 100% no-repeat,
+    #fffdf8;
+  border: 2px solid var(--ink); border-radius: 4px;
+  transition: transform 0.75s cubic-bezier(0.3, 0.7, 0.2, 1) 0.45s;
+}
+.adv-env-front {
+  inset: 0; z-index: 3;
+  background: linear-gradient(#f4e6c6, #e9d7ad);
+  border: 2.5px solid var(--ink); border-radius: 10px;
+  clip-path: polygon(0 0, 50% 54%, 100% 0, 100% 100%, 0 100%);
+}
+.adv-env-flap {
+  z-index: 4; left: 0; right: 0; top: 0; height: 58%;
+  background: linear-gradient(#e6d3a6, #d9c391);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  transform-origin: 50% 0; backface-visibility: visible;
+  transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1), z-index 0s 0.3s;
+}
+.adv-env-seal {
+  z-index: 5; left: 50%; top: 55%; width: 50px; height: 50px; margin: -25px 0 0 -25px;
+  display: grid; place-items: center;
+  background: var(--coral); color: #fff; font-size: 1.35rem; line-height: 1;
+  border: 2.5px solid var(--ink); border-radius: 50%; box-shadow: 2px 2px 0 var(--ink);
+  animation: advSeal 1.8s ease-in-out infinite;
+  transition: transform 0.25s, opacity 0.25s;
+}
+.adv-env.is-open { cursor: default; }
+.adv-env.is-open .adv-env-seal { transform: scale(0); opacity: 0; animation: none; }
+.adv-env.is-open .adv-env-flap { transform: rotateX(180deg); z-index: 1; }
+.adv-env.is-open .adv-env-sheet { transform: translateY(-64%); }
+.adv-env-hint {
+  font: 800 0.72rem var(--font-round); text-transform: uppercase; letter-spacing: 2.2px;
+  opacity: 0.85; transition: opacity 0.2s;
+}
+.adv-env.is-open + .adv-env-hint { opacity: 0; }
+
+.adv-paper {
+  color: var(--text); background: #fffdf8;
+  border: 2.5px solid var(--ink); border-radius: 8px; box-shadow: 6px 6px 0 var(--ink);
+  padding: 26px 22px 26px; margin: 4px 2px 30px;
+}
+.adv-paper.is-waiting { display: none; }
+.adv-paper.is-unfolding { animation: advUnfold 0.75s cubic-bezier(0.2, 0.9, 0.3, 1.08) both; transform-origin: 50% 0; }
+.adv-paper-date {
+  font: 400 0.8rem 'Righteous', var(--font-round); text-transform: uppercase; letter-spacing: 2.2px;
+  color: var(--coral); margin-bottom: 20px;
+}
+.adv-paper-p {
+  font-family: ui-serif, 'New York', Georgia, serif; font-size: 1.12rem; line-height: 1.72;
+  margin-bottom: 1.05em; white-space: pre-line; overflow-wrap: anywhere; text-wrap: pretty;
+}
+.adv-paper.is-unfolding .adv-paper-p,
+.adv-paper.is-unfolding .adv-sign,
+.adv-paper.is-unfolding .adv-polaroid {
+  animation: advInk 0.7s ease-out both;
+  animation-delay: calc(0.45s + min(var(--i, 9), 9) * 0.14s);
+}
+.adv-paper .adv-sign { margin-top: 18px; font-size: 1.05rem; }
+.adv-paper .adv-polaroid { margin: 28px 6px 8px; box-shadow: 4px 4px 0 var(--ink); }
+.adv-paper .adv-coupon { margin-top: 24px; }
+
+/* The letter needs room to write */
+.adv-overlay textarea.is-letter { min-height: 340px; }
+.adv-ed-hint { margin-top: 8px; font-size: 0.8rem; line-height: 1.45; color: var(--text-muted); }
+
+@keyframes advRipple {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.17) rotate(-2deg); box-shadow: 3px 3px 0 var(--ink), 0 0 0 5px rgba(255, 198, 63, 0.95); }
+  100% { transform: scale(1); }
+}
+@keyframes advEnvIn { from { transform: translateY(26px) scale(0.86); opacity: 0; } }
+@keyframes advSeal { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.12); } }
+@keyframes advUnfold { from { transform: translateY(46px) scaleY(0.55); opacity: 0; } }
+@keyframes advInk { from { opacity: 0; transform: translateY(8px); } }
 @keyframes advWiggle {
   0%, 86%, 100% { transform: rotate(0); }
   89% { transform: rotate(-4deg); } 92% { transform: rotate(4deg); }
@@ -2629,7 +2745,8 @@ body.sync-done::before {
 @keyframes advSnow { to { background-position: 0 90px, 0 122px, 0 149px; } }
 @keyframes advStamp { from { transform: rotate(-6deg) scale(2.2); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
-  .adv-card, .adv-mini, .screen.adv-screen, .adv-door, .adv-flap, .adv-overlay, .adv-stamp, .adv-toast {
+  .adv-card, .adv-mini, .screen.adv-screen, .adv-door, .adv-flap, .adv-overlay, .adv-stamp, .adv-toast,
+  .adv-env, .adv-env > span, .adv-paper, .adv-paper-p, .adv-paper .adv-sign, .adv-paper .adv-polaroid {
     animation: none !important; transition-duration: 0.01ms !important;
   }
 }

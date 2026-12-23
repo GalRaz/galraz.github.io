@@ -9,7 +9,7 @@
 import {
   SLOTS, MAX_PHOTO_CHARS, unlockedCount, doorState, cardCopy, fitWithin, escapeHtml,
   entryVisible, applyLocalStamps, needsReload, PATIENCE, nextPatience,
-  PHOTO_ATTEMPTS, THUMB_EDGE,
+  PHOTO_ATTEMPTS, THUMB_EDGE, FINALE_DAY, letterParagraphs,
 } from './advent-logic.js';
 
 const SAVE_TIMEOUT_MS = 20000;
@@ -80,6 +80,7 @@ export function createAdvent({
   let toastTimer = 0;
   let patience = -1; // index of the last "be patient" line shown
   let lastPeek = 0;
+  let finale = false; // the door-24 ripple is playing: leave the grid alone
 
   screen.classList.add('adv-screen');
   screen.innerHTML = `
@@ -228,9 +229,10 @@ export function createAdvent({
 
   // ---------- overlay ----------
 
-  function showOverlay(html) {
+  function showOverlay(html, { letter = false } = {}) {
     overlay.innerHTML = html;
     overlay.scrollTop = 0;
+    overlay.classList.toggle('is-letter', letter);
     overlay.classList.add('on');
     overlay.setAttribute('aria-hidden', 'false');
   }
@@ -252,11 +254,16 @@ export function createAdvent({
   /**
    * Photo + words + coupon. `preview` (author only) shows unsaved editor
    * content and never writes anything.
+   *
+   * Door 24 is the finale and opens as a letter: with `envelope` it starts
+   * sealed and unfolds on a tap; without (coming back to it later) the letter
+   * is simply there.
    */
-  function openReveal(day, { preview = null, onClose = closeOverlay } = {}) {
+  function openReveal(day, { preview = null, onClose = closeOverlay, envelope = false } = {}) {
     const door = preview || doors.get(day);
     if (!door) return;
     const canRedeem = !isAuthor && !preview;
+    const isLetter = day === FINALE_DAY;
 
     let coupon = '';
     if (door.coupon) {
@@ -277,16 +284,45 @@ export function createAdvent({
     }
 
     const src = door.photo || door.thumb;
-    showOverlay(`
+    const head = `
       ${topBar(`December <b>${day}</b>`, preview ? 'Back to editing' : 'Close')}
-      ${preview ? '<p class="adv-preview-note">Preview — this is what opens for her.</p>' : ''}
+      ${preview ? '<p class="adv-preview-note">Preview — this is what opens for her.</p>' : ''}`;
+    const polaroid = `
       <figure class="adv-polaroid">
         ${src ? `<img class="adv-photo" src="${escapeHtml(src)}" alt="">` : ''}
         ${door.caption ? `<figcaption>${escapeHtml(door.caption)}</figcaption>` : ''}
-      </figure>
-      <p class="adv-note">${escapeHtml(door.text)}</p>
-      <p class="adv-sign">— ${escapeHtml(authorName)}</p>
-      ${coupon}`);
+      </figure>`;
+    if (isLetter) {
+      const sealed = envelope && !reducedMotion();
+      const paragraphs = letterParagraphs(door.text)
+        .map((p, i) => `<p class="adv-paper-p" style="--i:${i}">${escapeHtml(p)}</p>`).join('');
+      showOverlay(`
+        ${head}
+        <div class="adv-env-stage" ${sealed ? '' : 'hidden'}>
+          <div class="adv-env" data-act="unseal" role="button" tabindex="0" aria-label="Open the letter">
+            <span class="adv-env-back"></span>
+            <span class="adv-env-sheet"></span>
+            <span class="adv-env-front"></span>
+            <span class="adv-env-flap"></span>
+            <span class="adv-env-seal">♥</span>
+          </div>
+          <p class="adv-env-hint">Tap to open</p>
+        </div>
+        <article class="adv-paper ${sealed ? 'is-waiting' : ''}">
+          <p class="adv-paper-date">December 24, 2026</p>
+          ${paragraphs}
+          <p class="adv-sign">— ${escapeHtml(authorName)}</p>
+          ${src ? polaroid : ''}
+          ${coupon}
+        </article>`, { letter: true });
+    } else {
+      showOverlay(`
+        ${head}
+        ${polaroid}
+        <p class="adv-note">${escapeHtml(door.text)}</p>
+        <p class="adv-sign">— ${escapeHtml(authorName)}</p>
+        ${coupon}`);
+    }
 
     // The grid only has the thumbnail; swap in the full photo when it arrives.
     // Hold on to *this* reveal's <img>: by the time a slow photo lands she may
@@ -298,10 +334,34 @@ export function createAdvent({
       }).catch(() => {});
     }
 
+    // The envelope is a div with role="button" (its flap and the letter rise
+    // well outside its box), so give it the keyboard behaviour of a button.
+    overlay.onkeydown = (e) => {
+      if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('[role="button"][data-act]')) {
+        e.preventDefault();
+        e.target.click();
+      }
+    };
+
     overlay.onclick = async (e) => {
       const act = e.target.closest('[data-act]');
       if (!act) return;
       if (act.dataset.act === 'close') return onClose();
+      if (act.dataset.act === 'unseal') {
+        // Flap up, letter out of the envelope, then the page unfolds.
+        if (act.classList.contains('is-open')) return undefined;
+        act.classList.add('is-open');
+        setTimeout(() => {
+          const stage = overlay.querySelector('.adv-env-stage');
+          const paper = overlay.querySelector('.adv-paper');
+          if (!stage || !paper) return;
+          stage.hidden = true;
+          paper.classList.remove('is-waiting');
+          paper.classList.add('is-unfolding');
+          overlay.scrollTop = 0;
+        }, 1300);
+        return undefined;
+      }
       if (act.dataset.act === 'redeem') {
         // Stamp right away: offline, the write is queued and its promise only
         // settles on reconnect, which would leave the button dead.
@@ -366,8 +426,9 @@ export function createAdvent({
       </button>
       <label class="adv-ed-label" for="adv-ed-cap">Caption <span>(optional)</span></label>
       <input type="text" id="adv-ed-cap" maxlength="80" placeholder="where / when" value="${escapeHtml(d.caption)}">
-      <label class="adv-ed-label" for="adv-ed-text">Your words</label>
-      <textarea id="adv-ed-text" placeholder="Write something for ${escapeHtml(recipientName)}…">${escapeHtml(d.text)}</textarea>
+      <label class="adv-ed-label" for="adv-ed-text">${day === FINALE_DAY ? 'Your letter' : 'Your words'}</label>
+      <textarea id="adv-ed-text" class="${day === FINALE_DAY ? 'is-letter' : ''}" placeholder="Write something for ${escapeHtml(recipientName)}…">${escapeHtml(d.text)}</textarea>
+      ${day === FINALE_DAY ? '<p class="adv-ed-hint">The last door opens as a letter: a sealed envelope first, then your words on paper, then the photo. Leave a blank line between paragraphs. Preview plays the whole thing.</p>' : ''}
       <div class="adv-ed-row">
         <span>🎟 Add a coupon</span>
         <button type="button" class="adv-switch ${d.couponOn ? 'on' : ''}" data-act="coupon" role="switch" aria-checked="${d.couponOn}" aria-label="Add a coupon"></button>
@@ -478,13 +539,20 @@ export function createAdvent({
           const thumb = d.thumb || (saved && saved.thumb) || '';
           if (!thumb || !d.text.trim()) { toast('Add a photo and a few words first'); return undefined; }
           overlay.oninput = null;
-          return openReveal(day, {
+          const show = () => openReveal(day, {
             preview: {
               text: d.text.trim(), caption: d.caption.trim(), coupon: d.couponOn ? d.coupon.trim() : '',
               thumb, photo: d.photo, redeemedAt: saved ? saved.redeemedAt : null,
             },
             onClose: () => openEditor(day, d),
+            envelope: true,
           });
+          if (day !== FINALE_DAY) return show();
+          // Play the whole finale the way she will get it: the calendar
+          // ripples first, then the envelope.
+          overlay.classList.remove('on');
+          ripple().then(show);
+          return undefined;
         }
         case 'save':
           return save(act);
@@ -502,9 +570,37 @@ export function createAdvent({
     el.classList.add('is-nudged');
   }
 
+  /**
+   * The finale's opening beat: every door that already shows its photo pops
+   * in turn, 1 to 23, so the calendar reads as the whole year at once.
+   * Resolves when the last one has landed.
+   */
+  function ripple() {
+    if (reducedMotion()) return Promise.resolve();
+    const els = [...grid.querySelectorAll('.adv-door')]
+      .filter((el) => Number(el.dataset.day) !== FINALE_DAY && el.querySelector('.adv-inner img') && !el.querySelector('.adv-flap'))
+      .sort((a, b) => Number(a.dataset.day) - Number(b.dataset.day));
+    if (!els.length) return Promise.resolve();
+    finale = true;
+    els.forEach((el, i) => {
+      el.classList.remove('is-ripple');
+      el.style.setProperty('--d', `${i * 70}ms`);
+      void el.offsetWidth; // restart the animation
+      el.classList.add('is-ripple');
+    });
+    return new Promise((resolve) => {
+      setTimeout(() => {
+        els.forEach((el) => el.classList.remove('is-ripple'));
+        finale = false;
+        resolve();
+      }, (els.length - 1) * 70 + 600);
+    });
+  }
+
   grid.addEventListener('click', async (e) => {
     let el = e.target.closest('.adv-door');
     if (!el) return;
+    if (finale) return; // mid-ripple: taps wait
     const day = Number(el.dataset.day);
     if (isAuthor) return openEditor(day);
 
@@ -543,11 +639,17 @@ export function createAdvent({
 
     // ready: swing the door open, remember that she opened it, then reveal.
     if (el.classList.contains('is-opening')) return undefined;
+    if (day === FINALE_DAY) {
+      // The last door: the other 23 answer first.
+      await ripple();
+      el = grid.querySelector(`.adv-door[data-day="${day}"]`);
+      if (!el || el.classList.contains('is-opening')) return undefined;
+    }
     el.classList.remove('is-ready');
     el.classList.add('is-opening');
     stamp(day, 'openedAt');
     store.markOpened(day).catch(() => {}); // worst case it glows again next launch
-    setTimeout(() => openReveal(day), reducedMotion() ? 0 : 620);
+    setTimeout(() => openReveal(day, { envelope: true }), reducedMotion() ? 0 : 620);
     return undefined;
   });
 
@@ -558,7 +660,7 @@ export function createAdvent({
 
   // ---------- public ----------
 
-  const opening = () => !!grid.querySelector('.is-opening');
+  const opening = () => finale || !!grid.querySelector('.is-opening');
 
   async function refresh() {
     try {

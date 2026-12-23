@@ -3,7 +3,7 @@
 import {
   SLOTS, doorId, unlockDate, unlockedCount, doorState, cardCopy, fitWithin, escapeHtml,
   entryVisible, applyLocalStamps, needsReload, PATIENCE, nextPatience,
-  PHOTO_ATTEMPTS, THUMB_EDGE, MAX_PHOTO_CHARS,
+  PHOTO_ATTEMPTS, THUMB_EDGE, MAX_PHOTO_CHARS, FINALE_DAY, letterParagraphs,
 } from './advent-logic.js';
 import assert from 'node:assert/strict';
 
@@ -189,6 +189,32 @@ test('photo attempts only ever step down, and end at the old safe floor', () => 
 
 test('the size cap leaves headroom under Firestore\'s 1 MiB document limit', () => {
   assert.ok(MAX_PHOTO_CHARS <= 1000000);
+});
+
+// --- Door 24 opens as a letter ---
+
+test('the finale is door 24, the big door in the middle', () => {
+  assert.equal(FINALE_DAY, 24);
+  const slot = SLOTS.find((s) => s[0] === FINALE_DAY);
+  assert.equal(slot[3] * slot[4], 4);
+});
+
+test('letterParagraphs splits on blank lines and keeps single line breaks', () => {
+  assert.deepEqual(
+    letterParagraphs('Dear you,\n\nFirst line\nsecond line\n\n\n\nLast one.'),
+    ['Dear you,', 'First line\nsecond line', 'Last one.'],
+  );
+});
+
+test('letterParagraphs copes with Windows line endings, stray spaces and empty input', () => {
+  assert.deepEqual(letterParagraphs('  One  \r\n \r\nTwo\r\n'), ['One', 'Two']);
+  assert.deepEqual(letterParagraphs(''), []);
+  assert.deepEqual(letterParagraphs('   \n\n  '), []);
+  assert.deepEqual(letterParagraphs(null), []);
+});
+
+test('letterParagraphs leaves a short one-paragraph note as it is', () => {
+  assert.deepEqual(letterParagraphs('Just this.'), ['Just this.']);
 });
 
 console.log(`\n${passed} passed`);

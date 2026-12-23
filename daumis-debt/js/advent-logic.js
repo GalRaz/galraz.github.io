@@ -175,6 +175,21 @@ export function needsReload({ day, loadedCount, now }) {
   return day > loadedCount && day <= unlockedCount(now);
 }
 
+// The last door is the finale: it opens as a letter instead of a photo card.
+export const FINALE_DAY = 24;
+
+/**
+ * A letter's text as paragraphs: split on blank lines, keep single line
+ * breaks inside a paragraph (a signature block, a short list).
+ */
+export function letterParagraphs(text) {
+  return String(text == null ? '' : text)
+    .replace(/\r\n?/g, '\n')
+    .split(/\n[ \t]*\n+/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+}
+
 /** Scale (w, h) so the long edge is at most `max`. Never upscales. */
 export function fitWithin(w, h, max) {
   const scale = Math.min(1, max / Math.max(w, h));

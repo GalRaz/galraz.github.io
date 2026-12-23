@@ -76,6 +76,26 @@
     // loads door-NN.jpg + door-NN.txt (a last line "COUPON: …" becomes the
     // coupon) from a folder served locally, through the same photo pipeline
     // the editor uses, into the in-memory store.
+    // Rehearse the door-24 finale: advent-live.html?finale
+    // Doors 1–23 written and opened, door 24 a letter waiting to be opened.
+    if (new URLSearchParams(location.search).has('finale')) {
+      const hues = [18, 205, 44, 150, 280, 340, 95, 230];
+      const emoji = ['🌅', '🏔️', '🍜', '🌿', '🎡', '🤳', '❄️', '🎸', '🍵', '🚲', '🌊', '🐈'];
+      const seed = {};
+      for (let n = 1; n <= 23; n++) {
+        const h = hues[n % hues.length];
+        const img = pic(`hsl(${h} 85% 82%)`, `hsl(${(h + 40) % 360} 75% 66%)`, emoji[n % emoji.length]);
+        seed[n] = { text: `Sample note ${n}.`, caption: '', coupon: '', thumb: img, photo: img, openedAt: 1 };
+      }
+      const last = pic('#ffe38a', '#ff9e8a', '🎄');
+      seed[24] = {
+        caption: '', coupon: '', thumb: last, photo: last,
+        text: 'Dear you,\n\nThis is a sample letter, long enough to show how a real one will sit on the page. The first paragraph says hello and sets the scene, the way a letter does.\n\nThe second paragraph is where the letter gets going. It runs over several lines so the spacing, the line length and the rhythm of the text can be judged on a phone.\n\nA short one.\n\nAnd a closing paragraph, with a line break inside it,\nlike this one, to check that single breaks survive.\n\nYours.',
+      };
+      store = memoryStore({ seed });
+      day = 24;
+    }
+
     const from = new URLSearchParams(location.search).get('from');
     if (from) {
       store = memoryStore();
