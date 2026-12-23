@@ -198,9 +198,12 @@ export function createAdvent({
 
   // ---------- grid ----------
 
-  const thumbHtml = (door) => (door.thumb
-    ? `<span class="adv-inner"><img src="${escapeHtml(door.thumb)}" alt=""></span>`
-    : '<span class="adv-inner"></span>');
+  // The finale can be a letter with no photo of its own: its door then shows
+  // a love letter instead of an empty frame.
+  const thumbHtml = (door, day) => {
+    if (door.thumb) return `<span class="adv-inner"><img src="${escapeHtml(door.thumb)}" alt=""></span>`;
+    return day === FINALE_DAY ? '<span class="adv-inner adv-inner-letter">💌</span>' : '<span class="adv-inner"></span>';
+  };
 
   function renderGrid() {
     const written = [...doors.values()].filter((d) => d.text).length;
@@ -225,9 +228,9 @@ export function createAdvent({
         case 'locked':
           inner = `<span class="adv-flap">${day}</span>`; label = `Door ${day}, locked`; break;
         case 'ready':
-          inner = `${thumbHtml(door)}<span class="adv-flap">${day}</span>`; label = `Door ${day}, ready to open`; break;
+          inner = `${thumbHtml(door, day)}<span class="adv-flap">${day}</span>`; label = `Door ${day}, ready to open`; break;
         case 'opened':
-          inner = `${badge}${thumbHtml(door)}${door.coupon && !door.redeemedAt ? '<span class="adv-tick is-gold">🎟</span>' : ''}`;
+          inner = `${badge}${thumbHtml(door, day)}${door.coupon && !door.redeemedAt ? '<span class="adv-tick is-gold">🎟</span>' : ''}`;
           label = `Door ${day}, opened`; break;
         case 'empty':
           inner = `${badge}<span class="adv-inner"><b>+</b>${day <= unlockedCount(now()) ? 'missing' : 'write'}</span>`;
@@ -239,7 +242,7 @@ export function createAdvent({
             seen: '<span class="adv-tick">seen ✓</span>',
             used: '<span class="adv-tick is-gold">🎟 used</span>',
           }[state];
-          inner = `${badge}${thumbHtml(door)}${tick}`; label = `Door ${day}, ${state}`;
+          inner = `${badge}${thumbHtml(door, day)}${tick}`; label = `Door ${day}, ${state}`;
         }
       }
       html += `<button type="button" class="${cls}" ${at} data-day="${day}" aria-label="${label}">${inner}</button>`;
@@ -470,10 +473,13 @@ export function createAdvent({
       used: `${escapeHtml(recipientName)} opened this door and <b>redeemed the coupon</b>.`,
     }[state];
     const shown = d.photo || (saved && saved.thumb) || '';
+    // With a collage behind it, the letter doesn't need a photo of its own.
+    const photoOptional = day === FINALE_DAY && !!(saved && saved.collage);
+    const needs = photoOptional ? 'Write your letter first' : 'Add a photo and a few words first';
 
     showOverlay(`
       ${topBar(`Write door <b>${day}</b>`)}
-      <div class="adv-ed-label">Photo</div>
+      <div class="adv-ed-label">Photo${photoOptional ? ' <span>(optional)</span>' : ''}</div>
       <button type="button" class="adv-ed-photo ${shown ? 'has' : ''}" data-act="pick">
         ${shown ? `<img src="${escapeHtml(shown)}" alt=""><span class="adv-ed-change">Change photo</span>` : '＋ Choose a photo'}
       </button>
@@ -481,7 +487,7 @@ export function createAdvent({
       <input type="text" id="adv-ed-cap" maxlength="80" placeholder="where / when" value="${escapeHtml(d.caption)}">
       <label class="adv-ed-label" for="adv-ed-text">${day === FINALE_DAY ? 'Your letter' : 'Your words'}</label>
       <textarea id="adv-ed-text" class="${day === FINALE_DAY ? 'is-letter' : ''}" placeholder="Write something for ${escapeHtml(recipientName)}…">${escapeHtml(d.text)}</textarea>
-      ${day === FINALE_DAY ? '<p class="adv-ed-hint">The last door opens as a letter: a sealed envelope first, then your words on paper, then the photo. Leave a blank line between paragraphs. Preview plays the whole thing.</p>' : ''}
+      ${day === FINALE_DAY ? '<p class="adv-ed-hint">The last door opens as a letter: a sealed envelope first, then your words on paper, then the photo if you add one. Leave a blank line between paragraphs. Preview plays the whole thing.</p>' : ''}
       ${day === FINALE_DAY && saved && saved.collage ? `<p class="adv-ed-hint">A collage of ${saved.collage} photos follows the letter.</p>` : ''}
       <div class="adv-ed-row">
         <span>🎟 Add a coupon</span>
@@ -537,7 +543,7 @@ export function createAdvent({
       sync();
       const text = d.text.trim();
       const hasPhoto = !!(d.photo || (saved && saved.thumb));
-      if (!hasPhoto || !text) { toast('Add a photo and a few words first'); return; }
+      if ((!hasPhoto && !photoOptional) || !text) { toast(needs); return; }
       if (d.couponOn && !d.coupon.trim()) { toast('Say what the coupon is good for'); return; }
       if (globalThis.navigator && navigator.onLine === false) { toast('You’re offline — connect and try again'); return; }
       btn.disabled = true;
@@ -591,7 +597,7 @@ export function createAdvent({
         case 'preview': {
           sync();
           const thumb = d.thumb || (saved && saved.thumb) || '';
-          if (!thumb || !d.text.trim()) { toast('Add a photo and a few words first'); return undefined; }
+          if ((!thumb && !photoOptional) || !d.text.trim()) { toast(needs); return undefined; }
           overlay.oninput = null;
           const show = () => openReveal(day, {
             preview: {
