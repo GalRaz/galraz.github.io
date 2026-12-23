@@ -124,7 +124,7 @@ auth.onAuthStateChanged((user) => {
     // The advent reveal / editor is a full-screen layer with its own close
     // button: a sideways drag there (selecting text, scrolling a photo) must
     // not throw away the whole screen along with an unsaved door.
-    if (e.target.closest && e.target.closest('.adv-overlay.on')) return;
+    if (e.target.closest && e.target.closest('.adv-overlay.on, .adv-finale')) return;
 
     // Find the active sub-screen (not dashboard, not auth)
     const active = document.querySelector('.screen.active');

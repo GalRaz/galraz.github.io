@@ -5,6 +5,7 @@ import {
   entryVisible, applyLocalStamps, needsReload, PATIENCE, nextPatience,
   PHOTO_ATTEMPTS, THUMB_EDGE, MAX_PHOTO_CHARS, FINALE_DAY, letterParagraphs,
   collageId, collageRows, wrapOffset, driftStep,
+  spiralPath, LIFE_PROLOGUE, LIFE_WHEEL, LIFE_LAPS,
 } from './advent-logic.js';
 import assert from 'node:assert/strict';
 
@@ -262,6 +263,33 @@ test('driftStep lets a flick coast and settle back into the drift', () => {
 
 test('driftStep holds a row still under a resting finger', () => {
   assert.deepEqual(driftStep({ x: -40, v: -24 }, { base: -24, span: 500, dt: 0.016, held: true }), { x: -40, v: 0 });
+});
+
+test('spiralPath starts where the door is and ends in the centre, gone', () => {
+  const path = spiralPath(150, -80, 24);
+  assert.equal(path.length, 25);
+  assert.ok(Math.abs(path[0].x - 150) < 1e-9 && Math.abs(path[0].y - -80) < 1e-9);
+  assert.equal(path[0].scale, 1);
+  assert.equal(path[0].opacity, 1);
+  const end = path.at(-1);
+  assert.ok(Math.abs(end.x) < 1e-9 && Math.abs(end.y) < 1e-9);
+  assert.equal(end.opacity, 0);
+  assert.ok(end.scale > 0 && end.scale < 0.2);
+});
+
+test('spiralPath swings a neighbouring door out before pulling it in', () => {
+  const path = spiralPath(30, 0, 24);
+  const far = Math.max(...path.map((p) => Math.hypot(p.x, p.y)));
+  assert.ok(far > 90, `swings out to ${far}`);
+  assert.ok(path.every((p) => Number.isFinite(p.x) && Number.isFinite(p.y)));
+  assert.ok(spiralPath(0, 0, 8).every((p) => Number.isFinite(p.x)), 'a door already at the centre');
+});
+
+test('the wheel of life ends on rebirth and turns faster each lap', () => {
+  assert.equal(LIFE_PROLOGUE[0], '🐸');
+  assert.equal(LIFE_WHEEL[0], '👶');
+  assert.equal(LIFE_WHEEL.at(-1), '🪷');
+  assert.ok(LIFE_LAPS.every((ms, i) => i === 0 || ms < LIFE_LAPS[i - 1]));
 });
 
 console.log(`\n${passed} passed`);

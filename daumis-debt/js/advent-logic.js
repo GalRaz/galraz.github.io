@@ -231,6 +231,35 @@ export function driftStep({ x, v }, { base, span, dt, held = false }) {
   return { x: wrapOffset(x + next * dt, span), v: next };
 }
 
+// The last door's entrance turns through a wheel of lives. A prologue plays
+// once (frog to person), then the wheel: born, growing up, together, old,
+// gone, born again.
+export const LIFE_PROLOGUE = ['🐸', '🐒', '🧍'];
+export const LIFE_WHEEL = ['👶', '🧒', '👫', '🧓', '💀', '🪷'];
+// How long each life lasts on each turn of the wheel (ms): it speeds up.
+export const LIFE_LAPS = [400, 130, 60, 36];
+
+/**
+ * The path one door flies as it is drawn into the last door: from (dx, dy)
+ * relative to the centre, swinging around it and in. Returns `steps + 1`
+ * points { x, y, scale, turn (deg), opacity }: the first is where it starts,
+ * the last is the centre. Doors right next to the centre still swing out wide.
+ */
+export function spiralPath(dx, dy, steps = 24, turns = 1.35) {
+  const r0 = Math.hypot(dx, dy);
+  const a0 = Math.atan2(dy, dx);
+  const wide = Math.max(r0, 120);
+  return Array.from({ length: steps + 1 }, (_, i) => {
+    const t = i / steps;
+    const r = (r0 + (wide - r0) * Math.min(1, t * 4)) * (1 - t * t);
+    const a = a0 + turns * 2 * Math.PI * t ** 1.5;
+    return {
+      x: r * Math.cos(a), y: r * Math.sin(a),
+      scale: 1 - 0.85 * t, turn: 400 * t, opacity: t < 0.8 ? 1 : (1 - t) / 0.2,
+    };
+  });
+}
+
 /** Scale (w, h) so the long edge is at most `max`. Never upscales. */
 export function fitWithin(w, h, max) {
   const scale = Math.min(1, max / Math.max(w, h));

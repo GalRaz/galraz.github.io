@@ -10,7 +10,7 @@ import {
   SLOTS, MAX_PHOTO_CHARS, unlockedCount, doorState, cardCopy, fitWithin, escapeHtml,
   entryVisible, applyLocalStamps, needsReload, PATIENCE, nextPatience,
   PHOTO_ATTEMPTS, THUMB_EDGE, FINALE_DAY, letterParagraphs, collageRows,
-  DRIFT_SPEED, wrapOffset, driftStep,
+  DRIFT_SPEED, wrapOffset, driftStep, spiralPath, LIFE_PROLOGUE, LIFE_WHEEL, LIFE_LAPS,
 } from './advent-logic.js';
 
 const SAVE_TIMEOUT_MS = 20000;
@@ -85,6 +85,8 @@ export async function shrinkTo(file, edge, quality = 0.8) {
 const reducedMotion = () => !!(globalThis.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 
 const MAX_FLING = 2600; // px/s
+const pause = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
+const SPARKS = ['✨', '❄️', '⭐', '🎄', '✨', '🔔', '❄️', '🎁'];
 
 /**
  * Set the collage rows moving. Each row drifts on its own, alternate rows in
@@ -689,9 +691,9 @@ export function createAdvent({
           });
           if (day !== FINALE_DAY) return show();
           // Play the whole finale the way she will get it: the calendar
-          // ripples first, then the envelope.
+          // ripples, the doors are drawn into the last one, then the envelope.
           overlay.classList.remove('on');
-          ripple().then(show);
+          ripple().then(() => spectacle(show)).then((played) => { if (!played) show(); });
           return undefined;
         }
         case 'save':
@@ -735,6 +737,177 @@ export function createAdvent({
         resolve();
       }, (els.length - 1) * 70 + 600);
     });
+  }
+
+  /**
+   * The last door's entrance, after the ripple. The other 23 doors leave the
+   * wall, circle the last one and are drawn into it. It then turns through a
+   * wheel of lives — frog to person; born, grown, together, old, gone, born
+   * again — faster every lap, until it all collapses into a heart and a flash
+   * of light. `onPeak` runs under that flash: open the letter there.
+   * Resolves false, having done nothing, where it can't or shouldn't play.
+   */
+  async function spectacle(onPeak) {
+    const door = grid.querySelector(`.adv-door[data-day="${FINALE_DAY}"]`);
+    if (reducedMotion() || !door || typeof door.animate !== 'function') return false;
+    finale = true;
+    const layer = document.createElement('div');
+    layer.className = 'adv-finale';
+    layer.setAttribute('aria-hidden', 'true');
+    screen.appendChild(layer);
+
+    const play = async () => {
+      const box = layer.getBoundingClientRect();
+      const cx = box.width / 2;
+      const cy = box.height * 0.44;
+      const lift = (el) => {
+        const r = el.getBoundingClientRect();
+        const copy = el.cloneNode(true);
+        copy.removeAttribute('style');
+        copy.classList.remove('is-ripple', 'is-ready', 'is-nudged');
+        copy.tabIndex = -1;
+        return { copy, r, x: r.left - box.left + r.width / 2, y: r.top - box.top + r.height / 2 };
+      };
+      const at = (el, r) => Object.assign(el.style, {
+        left: `${r.left - box.left}px`, top: `${r.top - box.top}px`, width: `${r.width}px`, height: `${r.height}px`,
+      });
+      const spark = (emoji, reach, ms = 800) => {
+        const el = document.createElement('span');
+        el.className = 'adv-spark';
+        el.textContent = emoji;
+        el.style.left = `${cx}px`; el.style.top = `${cy}px`;
+        layer.appendChild(el);
+        const a = Math.random() * 2 * Math.PI;
+        el.animate([
+          { transform: 'translate(0, 0) scale(0.4)', opacity: 1 },
+          { transform: `translate(${Math.cos(a) * reach}px, ${Math.sin(a) * reach}px) scale(1.25) rotate(${Math.round(Math.random() * 120 - 60)}deg)`, opacity: 0 },
+        ], { duration: ms, easing: 'cubic-bezier(0.1, 0.7, 0.3, 1)', fill: 'both' }).onfinish = () => el.remove();
+      };
+
+      // 1. Every door steps off the wall, exactly where it was.
+      const flyers = [...grid.querySelectorAll('.adv-door')]
+        .filter((el) => Number(el.dataset.day) !== FINALE_DAY)
+        .sort((a, b) => Number(a.dataset.day) - Number(b.dataset.day))
+        .map((el) => {
+          const f = lift(el);
+          f.copy.classList.add('adv-fly');
+          at(f.copy, f.r);
+          layer.appendChild(f.copy);
+          return f;
+        });
+      const h = lift(door);
+      const halo = document.createElement('div');
+      halo.className = 'adv-halo';
+      halo.style.left = `${cx}px`; halo.style.top = `${cy}px`;
+      layer.appendChild(halo);
+      const hero = document.createElement('div');
+      hero.className = 'adv-hero';
+      at(hero, h.r);
+      hero.appendChild(h.copy);
+      layer.appendChild(hero);
+      grid.classList.add('is-staged');
+
+      // 2. The last door rises to the middle of the night.
+      const grow = Math.min(1.6, (box.width * 0.46) / h.r.width);
+      hero.animate([
+        { transform: 'none' },
+        { transform: `translate(${cx - h.x}px, ${cy - h.y}px) scale(${grow})` },
+      ], { duration: 800, easing: 'cubic-bezier(0.3, 0, 0.2, 1)', fill: 'both' });
+
+      // 3. The others circle it and are drawn in, each one feeding its glow.
+      const FLIGHT = 1800; const GAP = 70; const START = 550;
+      halo.animate([
+        { transform: 'scale(0.1)', opacity: 0 },
+        { transform: 'scale(1)', opacity: 1 },
+      ], { duration: START + flyers.length * GAP + FLIGHT, easing: 'ease-in', fill: 'both' });
+      flyers.forEach((f, i) => {
+        const frames = spiralPath(f.x - cx, f.y - cy).map((p) => ({
+          transform: `translate(${(cx + p.x - f.x).toFixed(1)}px, ${(cy + p.y - f.y).toFixed(1)}px) rotate(${p.turn.toFixed(1)}deg) scale(${p.scale.toFixed(3)})`,
+          opacity: p.opacity,
+        }));
+        f.copy.animate(frames, { duration: FLIGHT, delay: START + i * GAP, easing: 'ease-in', fill: 'both' }).onfinish = () => {
+          f.copy.remove();
+          hero.style.setProperty('--glow', ((i + 1) / flyers.length).toFixed(2));
+          h.copy.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.1)' }, { transform: 'scale(1)' }], { duration: 170 });
+          spark(SPARKS[i % SPARKS.length], 90 + Math.random() * 90);
+        };
+      });
+      await pause(START + Math.max(0, flyers.length - 1) * GAP + FLIGHT + 260);
+
+      // 4. The wheel of life. First the long way here…
+      const life = document.createElement('span');
+      life.className = 'adv-life';
+      life.style.fontSize = `${Math.round(h.r.width * 0.5)}px`;
+      hero.appendChild(life);
+      hero.classList.add('is-turning');
+      const show = (emoji, ms) => {
+        life.textContent = emoji;
+        if (ms >= 100) {
+          life.animate([
+            { transform: 'scale(0.5)', opacity: 0.2 },
+            { transform: 'scale(1.14)', opacity: 1, offset: 0.6 },
+            { transform: 'scale(1)', opacity: 1 },
+          ], { duration: Math.min(280, ms) });
+        }
+        return pause(ms);
+      };
+      for (const emoji of LIFE_PROLOGUE) await show(emoji, 430);
+
+      // …then round and round: born, grown, together, old, gone, born again.
+      const size = Math.min(box.width * 0.94, 380);
+      const wheel = document.createElement('div');
+      wheel.className = 'adv-wheel';
+      Object.assign(wheel.style, { left: `${cx}px`, top: `${cy}px`, width: `${size}px`, height: `${size}px`, margin: `${-size / 2}px 0 0 ${-size / 2}px` });
+      wheel.innerHTML = `<div class="adv-spokes"></div>${LIFE_WHEEL.map((emoji, k) => {
+        const a = (k / LIFE_WHEEL.length) * 2 * Math.PI - Math.PI / 2;
+        const rr = size / 2 - 4;
+        return `<span class="adv-station" style="--x:${(Math.cos(a) * rr).toFixed(1)}px;--y:${(Math.sin(a) * rr).toFixed(1)}px">${emoji}</span>`;
+      }).join('')}`;
+      layer.insertBefore(wheel, hero);
+      const stations = [...wheel.querySelectorAll('.adv-station')];
+      wheel.animate([{ transform: 'scale(0.5)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: 450, easing: 'cubic-bezier(0.2, 0.9, 0.3, 1.2)', fill: 'both' });
+      const spin = wheel.firstElementChild.animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }], { duration: 7000, iterations: Infinity });
+      for (let lap = 0; lap < LIFE_LAPS.length; lap++) {
+        spin.playbackRate = 1 + lap * 3.5;
+        for (let k = 0; k < LIFE_WHEEL.length; k++) {
+          stations.forEach((el, j) => el.classList.toggle('is-lit', j === k));
+          await show(LIFE_WHEEL[k], LIFE_LAPS[lap]);
+        }
+      }
+
+      // 5. All of it, every time round, comes down to this.
+      stations.forEach((el) => {
+        el.classList.add('is-lit');
+        el.animate([{ opacity: 1 }, { transform: 'translate(0, 0) scale(0.3)', opacity: 0 }], { duration: 380, easing: 'ease-in', fill: 'both' });
+      });
+      wheel.animate([{ transform: 'scale(1)', opacity: 1 }, { transform: 'scale(0.25)', opacity: 0 }], { duration: 420, delay: 120, easing: 'ease-in', fill: 'both' });
+      await pause(300);
+      life.textContent = '❤️';
+      life.animate([
+        { transform: 'scale(0.3)' }, { transform: 'scale(1.5)', offset: 0.3 }, { transform: 'scale(1.1)', offset: 0.5 },
+        { transform: 'scale(1.6)', offset: 0.75 }, { transform: 'scale(1.3)' },
+      ], { duration: 900, fill: 'both' });
+      for (let i = 0; i < 18; i++) spark(SPARKS[i % SPARKS.length], 130 + Math.random() * 170, 1100);
+      await pause(900);
+    };
+
+    try {
+      await Promise.race([play(), pause(22000)]);
+    } catch (err) {
+      console.warn('advent finale', err);
+    }
+    // Whatever happened above, the letter opens: under a flash of light.
+    layer.classList.add('is-white');
+    await pause(460);
+    try { onPeak(); } catch (err) { console.warn('advent finale', err); }
+    grid.classList.remove('is-staged');
+    finale = false;
+    renderGrid();
+    await pause(260);
+    layer.classList.add('is-leaving');
+    await pause(850);
+    layer.remove();
+    return true;
   }
 
   grid.addEventListener('click', async (e) => {
@@ -784,6 +957,14 @@ export function createAdvent({
       await ripple();
       el = grid.querySelector(`.adv-door[data-day="${day}"]`);
       if (!el || el.classList.contains('is-opening')) return undefined;
+      const played = await spectacle(() => {
+        stamp(day, 'openedAt');
+        store.markOpened(day).catch(() => {});
+        openReveal(day, { envelope: true });
+      });
+      if (played) return undefined;
+      el = grid.querySelector(`.adv-door[data-day="${day}"]`);
+      if (!el) return undefined;
     }
     el.classList.remove('is-ready');
     el.classList.add('is-opening');
