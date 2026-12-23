@@ -4,6 +4,7 @@ import {
   SLOTS, doorId, unlockDate, unlockedCount, doorState, cardCopy, fitWithin, escapeHtml,
   entryVisible, applyLocalStamps, needsReload, PATIENCE, nextPatience,
   PHOTO_ATTEMPTS, THUMB_EDGE, MAX_PHOTO_CHARS, FINALE_DAY, letterParagraphs,
+  collageId, collageRows,
 } from './advent-logic.js';
 import assert from 'node:assert/strict';
 
@@ -215,6 +216,24 @@ test('letterParagraphs copes with Windows line endings, stray spaces and empty i
 
 test('letterParagraphs leaves a short one-paragraph note as it is', () => {
   assert.deepEqual(letterParagraphs('Just this.'), ['Just this.']);
+});
+
+// --- The finale's collage: many photos, dealt into rows that drift past ---
+
+test('collage photos have stable, sortable ids', () => {
+  assert.equal(collageId(0), 'c01');
+  assert.equal(collageId(9), 'c10');
+  assert.equal(collageId(26), 'c27');
+});
+
+test('collageRows deals photos round-robin so every row gets early and late ones', () => {
+  assert.deepEqual(collageRows(['a', 'b', 'c', 'd', 'e', 'f', 'g'], 3), [['a', 'd', 'g'], ['b', 'e'], ['c', 'f']]);
+});
+
+test('collageRows never makes empty rows, and copes with nothing', () => {
+  assert.deepEqual(collageRows(['a', 'b'], 3), [['a'], ['b']]);
+  assert.deepEqual(collageRows([], 3), []);
+  assert.deepEqual(collageRows(['a'], 1), [['a']]);
 });
 
 console.log(`\n${passed} passed`);

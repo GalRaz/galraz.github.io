@@ -9,7 +9,7 @@
 import {
   SLOTS, MAX_PHOTO_CHARS, unlockedCount, doorState, cardCopy, fitWithin, escapeHtml,
   entryVisible, applyLocalStamps, needsReload, PATIENCE, nextPatience,
-  PHOTO_ATTEMPTS, THUMB_EDGE, FINALE_DAY, letterParagraphs,
+  PHOTO_ATTEMPTS, THUMB_EDGE, FINALE_DAY, letterParagraphs, collageRows,
 } from './advent-logic.js';
 
 const SAVE_TIMEOUT_MS = 20000;
@@ -59,6 +59,26 @@ export async function shrinkPhoto(file) {
     if (photo.length <= MAX_PHOTO_CHARS) return { photo, thumb };
   }
   throw new Error('That photo is too big to store');
+}
+
+/**
+ * One JPEG data URL, at most `edge` px on the long side. For the finale's
+ * collage, whose tiles are small and many.
+ */
+export async function shrinkTo(file, edge, quality = 0.8) {
+  const src = await decodeImage(file);
+  const sw = src.naturalWidth || src.width;
+  const sh = src.naturalHeight || src.height;
+  if (!sw || !sh) throw new Error('Couldn’t read that image');
+  const { w, h } = fitWithin(sw, sh, edge);
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, w, h);
+  ctx.drawImage(src, 0, 0, w, h);
+  return canvas.toDataURL('image/jpeg', quality);
 }
 
 const reducedMotion = () => !!(globalThis.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -314,7 +334,26 @@ export function createAdvent({
           <p class="adv-sign">— ${escapeHtml(authorName)}</p>
           ${src ? polaroid : ''}
           ${coupon}
-        </article>`, { letter: true });
+        </article>
+        ${door.collage ? `<section class="adv-collage ${sealed ? 'is-waiting' : ''}" aria-label="Photos" hidden></section>` : ''}`, { letter: true });
+
+      // The photo wall after the letter: rows of small prints drifting past
+      // in opposite directions. Loaded on its own so the letter never waits.
+      const wall = overlay.querySelector('.adv-collage');
+      if (wall) {
+        store.loadCollage(day, door.collage).then((photos) => {
+          if (!wall.isConnected || !photos.length) return;
+          const rows = collageRows(photos, photos.length >= 9 ? 3 : photos.length >= 4 ? 2 : 1);
+          wall.innerHTML = rows.map((row, r) => {
+            const tiles = row.map((p, i) => (
+              `<button type="button" class="adv-tile" data-act="zoom" style="--tilt:${(((i + r) % 3) - 1) * 1.6}deg"><img src="${escapeHtml(p)}" alt=""></button>`
+            )).join('');
+            // Each row twice over, so the track loops without a seam.
+            return `<div class="adv-row ${r % 2 ? 'is-reverse' : ''}" style="--n:${row.length}"><div class="adv-track">${tiles}${tiles}</div></div>`;
+          }).join('');
+          wall.hidden = false;
+        }).catch(() => {});
+      }
     } else {
       showOverlay(`
         ${head}
@@ -358,10 +397,24 @@ export function createAdvent({
           stage.hidden = true;
           paper.classList.remove('is-waiting');
           paper.classList.add('is-unfolding');
+          const wall = overlay.querySelector('.adv-collage');
+          if (wall) wall.classList.remove('is-waiting');
           overlay.scrollTop = 0;
         }, 1300);
         return undefined;
       }
+      if (act.dataset.act === 'zoom') {
+        // A collage print, full screen. Tap anywhere to put it back.
+        const img = act.querySelector('img');
+        if (!img) return undefined;
+        const zoom = document.createElement('div');
+        zoom.className = 'adv-zoom';
+        zoom.dataset.act = 'unzoom';
+        zoom.innerHTML = `<img src="${escapeHtml(img.src)}" alt="">`;
+        overlay.appendChild(zoom);
+        return undefined;
+      }
+      if (act.dataset.act === 'unzoom') return act.remove();
       if (act.dataset.act === 'redeem') {
         // Stamp right away: offline, the write is queued and its promise only
         // settles on reconnect, which would leave the button dead.
@@ -429,6 +482,7 @@ export function createAdvent({
       <label class="adv-ed-label" for="adv-ed-text">${day === FINALE_DAY ? 'Your letter' : 'Your words'}</label>
       <textarea id="adv-ed-text" class="${day === FINALE_DAY ? 'is-letter' : ''}" placeholder="Write something for ${escapeHtml(recipientName)}…">${escapeHtml(d.text)}</textarea>
       ${day === FINALE_DAY ? '<p class="adv-ed-hint">The last door opens as a letter: a sealed envelope first, then your words on paper, then the photo. Leave a blank line between paragraphs. Preview plays the whole thing.</p>' : ''}
+      ${day === FINALE_DAY && saved && saved.collage ? `<p class="adv-ed-hint">A collage of ${saved.collage} photos follows the letter.</p>` : ''}
       <div class="adv-ed-row">
         <span>🎟 Add a coupon</span>
         <button type="button" class="adv-switch ${d.couponOn ? 'on' : ''}" data-act="coupon" role="switch" aria-checked="${d.couponOn}" aria-label="Add a coupon"></button>
@@ -543,6 +597,7 @@ export function createAdvent({
             preview: {
               text: d.text.trim(), caption: d.caption.trim(), coupon: d.couponOn ? d.coupon.trim() : '',
               thumb, photo: d.photo, redeemedAt: saved ? saved.redeemedAt : null,
+              collage: saved ? saved.collage : 0,
             },
             onClose: () => openEditor(day, d),
             envelope: true,

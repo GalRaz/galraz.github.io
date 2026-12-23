@@ -190,6 +190,21 @@ export function letterParagraphs(text) {
     .filter(Boolean);
 }
 
+/** Stored id of the i-th (0-based) collage photo: c01, c02, … */
+export function collageId(i) {
+  return `c${String(i + 1).padStart(2, '0')}`;
+}
+
+/**
+ * Deal collage photos into `rows` rows, round-robin, so each row mixes early
+ * and late photos. No empty rows.
+ */
+export function collageRows(items, rows) {
+  const out = Array.from({ length: Math.max(1, Math.min(rows, items.length)) }, () => []);
+  items.forEach((item, i) => out[i % out.length].push(item));
+  return items.length ? out : [];
+}
+
 /** Scale (w, h) so the long edge is at most `max`. Never upscales. */
 export function fitWithin(w, h, max) {
   const scale = Math.min(1, max / Math.max(w, h));

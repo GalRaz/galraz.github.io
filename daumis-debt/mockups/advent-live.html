@@ -90,6 +90,7 @@
       const last = pic('#ffe38a', '#ff9e8a', '🎄');
       seed[24] = {
         caption: '', coupon: '', thumb: last, photo: last,
+        collagePhotos: Array.from({ length: 14 }, (_, i) => pic(`hsl(${(i * 47) % 360} 80% 80%)`, `hsl(${(i * 47 + 50) % 360} 70% 62%)`, emoji[i % emoji.length])),
         text: 'Dear you,\n\nThis is a sample letter, long enough to show how a real one will sit on the page. The first paragraph says hello and sets the scene, the way a letter does.\n\nThe second paragraph is where the letter gets going. It runs over several lines so the spacing, the line length and the rhythm of the text can be judged on a phone.\n\nA short one.\n\nAnd a closing paragraph, with a line break inside it,\nlike this one, to check that single breaks survive.\n\nYours.',
       };
       store = memoryStore({ seed });

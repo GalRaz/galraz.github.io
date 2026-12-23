@@ -53,4 +53,35 @@ await test('doors carry their day number', async () => {
   assert.equal(doors.get(7).day, 7);
 });
 
+await test('a collage is stored in order and counted on the door', async () => {
+  const s = memoryStore();
+  await s.saveCollage(24, ['p1', 'p2', 'p3']);
+  const { doors } = await s.loadDoors(NOW);
+  assert.equal(doors.get(24).collage, 3);
+  assert.deepEqual(await s.loadCollage(24, 3), ['p1', 'p2', 'p3']);
+});
+
+await test('writing the letter afterwards keeps the collage, and the other way round', async () => {
+  const s = memoryStore();
+  await s.saveCollage(24, ['p1', 'p2']);
+  await s.saveDoor(24, { text: 'Dear you', caption: '', coupon: '', thumb: 't', photo: 'p' });
+  let { doors } = await s.loadDoors(NOW);
+  assert.equal(doors.get(24).collage, 2);
+  assert.equal(doors.get(24).text, 'Dear you');
+  await s.saveCollage(24, ['q1', 'q2', 'q3']);
+  ({ doors } = await s.loadDoors(NOW));
+  assert.equal(doors.get(24).text, 'Dear you');
+  assert.equal(await s.loadPhoto(24), 'p');
+  assert.deepEqual(await s.loadCollage(24, 3), ['q1', 'q2', 'q3']);
+});
+
+await test('a door without a collage has none, and missing photos are skipped', async () => {
+  const s = memoryStore({ seed: { 2: { text: 'x' } } });
+  const { doors } = await s.loadDoors(NOW);
+  assert.equal(doors.get(2).collage, 0);
+  assert.deepEqual(await s.loadCollage(2, 0), []);
+  await s.saveCollage(24, ['p1']);
+  assert.deepEqual(await s.loadCollage(24, 3), ['p1']);
+});
+
 console.log(`\n${passed} passed`);

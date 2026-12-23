@@ -7,13 +7,17 @@
 //   loadPhoto(day)  -> full-size photo data URL, or null
 //   saveDoor(day, { text, caption, coupon, thumb?, photo? })
 //   markOpened(day) / markRedeemed(day)
+//   saveCollage(day, photos) / loadCollage(day, count)   (the finale's photo wall)
 //
-// door = { day, text, caption, coupon, thumb, openedAt, redeemedAt }
+// door = { day, text, caption, coupon, thumb, openedAt, redeemedAt, collage }
+// `collage` is how many collage photos the door has (0 for nearly all doors).
 //
 // Firestore layout: advent/{2026-12-DD} holds the door; the full photo sits in
-// advent/{id}/photo/full so the grid only downloads small thumbnails.
+// advent/{id}/photo/full so the grid only downloads small thumbnails. Collage
+// photos sit beside it as advent/{id}/photo/c01, c02, … — the recipient can
+// only fetch documents by id, which is why the door carries the count.
 
-import { doorId, unlockDate, unlockedCount } from './advent-logic.js';
+import { doorId, unlockDate, unlockedCount, collageId } from './advent-logic.js';
 
 function toDoor(day, data) {
   return {
@@ -24,6 +28,7 @@ function toDoor(day, data) {
     thumb: data.thumb || '',
     openedAt: data.openedAt || null,
     redeemedAt: data.redeemedAt || null,
+    collage: Number(data.collage) || 0,
   };
 }
 
@@ -87,6 +92,30 @@ export function firestoreStore(db, { isAuthor }) {
     markRedeemed(day) {
       return doorRef(day).update({ redeemedAt: fs().FieldValue.serverTimestamp() });
     },
+
+    /** Replace the door's collage. `photos` are data URLs, in display order. */
+    async saveCollage(day, photos) {
+      const unlockAt = fs().Timestamp.fromDate(unlockDate(day));
+      const col = doorRef(day).collection('photo');
+      // A few per batch: each photo is a few hundred KB and a batch tops out near 10 MB.
+      for (let i = 0; i < photos.length; i += 4) {
+        const batch = db.batch();
+        photos.slice(i, i + 4).forEach((data, j) => batch.set(col.doc(collageId(i + j)), { data, unlockAt }));
+        await batch.commit();
+      }
+      // merge: the letter and the stamps on the door stay as they are.
+      await doorRef(day).set({
+        day, unlockAt, collage: photos.length, updatedAt: fs().FieldValue.serverTimestamp(),
+      }, { merge: true });
+    },
+
+    async loadCollage(day, count) {
+      const col = doorRef(day).collection('photo');
+      const docs = await Promise.all(Array.from({ length: count }, (_, i) => (
+        col.doc(collageId(i)).get().catch(() => null)
+      )));
+      return docs.filter((d) => d && d.exists && d.data().data).map((d) => d.data().data);
+    },
   };
 }
 
@@ -94,11 +123,16 @@ export function firestoreStore(db, { isAuthor }) {
 export function memoryStore({ seed = {} } = {}) {
   const doors = new Map();
   const photos = new Map();
+  const collages = new Map();
   for (const [key, value] of Object.entries(seed)) {
     const day = Number(key);
-    const { photo, ...rest } = value;
+    const { photo, collagePhotos, ...rest } = value;
     doors.set(day, { ...rest });
     if (photo) photos.set(day, photo);
+    if (collagePhotos) {
+      collages.set(day, collagePhotos);
+      doors.get(day).collage = collagePhotos.length;
+    }
   }
 
   return {
@@ -125,6 +159,15 @@ export function memoryStore({ seed = {} } = {}) {
 
     async markRedeemed(day) {
       doors.set(day, { ...(doors.get(day) || {}), redeemedAt: Date.now() });
+    },
+
+    async saveCollage(day, list) {
+      collages.set(day, [...list]);
+      doors.set(day, { ...(doors.get(day) || {}), collage: list.length });
+    },
+
+    async loadCollage(day, count) {
+      return (collages.get(day) || []).slice(0, count);
     },
   };
 }
