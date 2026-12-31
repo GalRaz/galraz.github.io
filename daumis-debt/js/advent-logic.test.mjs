@@ -6,6 +6,7 @@ import {
   PHOTO_ATTEMPTS, THUMB_EDGE, MAX_PHOTO_CHARS, FINALE_DAY, letterParagraphs,
   collageId, collageRows, wrapOffset, driftStep,
   spiralPath, LIFE_PROLOGUE, LIFE_WHEEL, LIFE_LAPS,
+  toMillis, rewindVisible, rewindStats, rewindSlides, doorExcerpt, cleanFeedback, cheeseLabel, AGAIN_OPTIONS,
 } from './advent-logic.js';
 import assert from 'node:assert/strict';
 
@@ -55,11 +56,11 @@ test('SLOTS covers 1..24 once and fills a 4x8 grid', () => {
   assert.equal(SLOTS.reduce((n, s) => n + s[3] * s[4], 0), 32);
 });
 
-test('cardCopy hides for the recipient before Dec 1 and for everyone after Jan 6', () => {
+test('cardCopy hides for the recipient before Dec 1 and for everyone after January', () => {
   const doors = new Map();
   assert.equal(cardCopy({ now: new Date('2026-11-30T10:00:00Z'), doors, isAuthor: false, authorName: 'Gal' }), null);
   assert.notEqual(cardCopy({ now: new Date('2026-11-30T10:00:00Z'), doors, isAuthor: true, authorName: 'Gal' }), null);
-  assert.equal(cardCopy({ now: new Date('2027-01-07T00:00:00Z'), doors, isAuthor: true, authorName: 'Gal' }), null);
+  assert.equal(cardCopy({ now: new Date('2027-02-01T00:00:00Z'), doors, isAuthor: true, authorName: 'Gal' }), null);
 });
 
 test('cardCopy flags an unopened door for the recipient', () => {
@@ -114,9 +115,9 @@ test('cardCopy never announces a door the server refused (rules not deployed, cl
   assert.equal(cardCopy({ now, doors: new Map(), isAuthor: false, authorName: 'Gal', blocked: new Set([1, 2, 3, 4, 5]) }), null);
 });
 
-test('entryVisible: the header button shows Dec 1 – Jan 6 for the recipient, earlier for the author', () => {
+test('entryVisible: the header button shows Dec 1 – Jan 31 for the recipient, earlier for the author', () => {
   const before = new Date('2026-11-30T10:00:00Z');
-  const after = new Date('2027-01-07T00:00:00Z');
+  const after = new Date('2027-02-01T00:00:00Z');
   assert.equal(entryVisible({ now: before, isAuthor: false }), false);
   assert.equal(entryVisible({ now: before, isAuthor: true }), true);
   assert.equal(entryVisible({ now, isAuthor: false }), true);
@@ -290,6 +291,118 @@ test('the wheel of life ends on rebirth and turns faster each lap', () => {
   assert.equal(LIFE_WHEEL[0], '👶');
   assert.equal(LIFE_WHEEL.at(-1), '🪷');
   assert.ok(LIFE_LAPS.every((ms, i) => i === 0 || ms < LIFE_LAPS[i - 1]));
+});
+
+// ---------- the rewind ----------
+
+const at = (iso) => new Date(iso).getTime();
+const rewindDoors = () => new Map([
+  [1, { day: 1, text: 'Hello you. I am sorry ❤️', coupon: '', thumb: 't1', openedAt: at('2026-12-01T12:44:00Z') }],
+  [2, { day: 2, text: 'Thank you for that walk.\n\nI promise I\'ll remember it. Sorry again! ❤️ 💜', coupon: 'Lamb chops', thumb: 't2', openedAt: { toMillis: () => at('2026-12-01T23:01:00Z') }, redeemedAt: 5 }],
+  [3, { day: 3, text: 'Thanks. I’ll be better.', coupon: 'A hike', thumb: 't3', openedAt: { seconds: at('2026-12-03T01:30:00Z') / 1000 } }],
+  [4, { day: 4, text: '', coupon: '', thumb: '' }],
+]);
+
+test('toMillis reads numbers, dates and both kinds of Firestore timestamp', () => {
+  assert.equal(toMillis(1234), 1234);
+  assert.equal(toMillis(new Date(99)), 99);
+  assert.equal(toMillis({ toMillis: () => 7 }), 7);
+  assert.equal(toMillis({ seconds: 2, nanoseconds: 5e8 }), 2500);
+  assert.equal(toMillis(null), 0);
+  assert.equal(toMillis(undefined), 0);
+});
+
+test('rewindVisible: from Christmas Day (UTC+9) until the entry goes away, and only with doors to show', () => {
+  const doors = rewindDoors();
+  assert.equal(rewindVisible({ now: new Date('2026-12-24T14:59:00Z'), doors }), false);
+  assert.equal(rewindVisible({ now: new Date('2026-12-24T15:00:00Z'), doors }), true);
+  assert.equal(rewindVisible({ now: new Date('2026-12-31T10:00:00Z'), doors }), true);
+  assert.equal(rewindVisible({ now: new Date('2027-02-01T00:00:00Z'), doors }), false);
+  assert.equal(rewindVisible({ now: new Date('2026-12-31T10:00:00Z'), doors: new Map() }), false);
+});
+
+test('rewindStats counts what was written', () => {
+  const s = rewindStats(rewindDoors());
+  assert.equal(s.doors, 3);
+  assert.equal(s.words, 6 + 14 + 4);
+  assert.equal(s.hearts, 3);
+  assert.equal(s.sorries, 2);
+  assert.equal(s.thanks, 2);
+  assert.equal(s.promises, 3); // "I promise", "I'll", "I’ll"
+});
+
+test('rewindStats knows the coupons and which are still hers', () => {
+  const s = rewindStats(rewindDoors());
+  assert.deepEqual(s.coupons, [
+    { day: 2, coupon: 'Lamb chops', redeemed: true },
+    { day: 3, coupon: 'A hike', redeemed: false },
+  ]);
+});
+
+test('rewindStats finds her quickest, slowest and usual opening time, on the calendar\'s clock', () => {
+  const s = rewindStats(rewindDoors());
+  assert.deepEqual(s.fastest, { day: 2, clock: '08:01' });
+  assert.deepEqual(s.slowest, { day: 1, clock: '21:44' });
+  assert.equal(s.usual, '10:30');
+});
+
+test('rewindStats copes with a calendar nobody opened', () => {
+  const s = rewindStats(new Map([[1, { day: 1, text: 'x', coupon: '' }]]));
+  assert.equal(s.fastest, null);
+  assert.equal(s.slowest, null);
+  assert.equal(s.usual, null);
+  assert.deepEqual(s.coupons, []);
+});
+
+test('rewindSlides: title, numbers, every written door in order, then the stats and the form', () => {
+  const doors = rewindDoors();
+  const kinds = rewindSlides({ doors, stats: rewindStats(doors) }).map((sl) => (sl.kind === 'door' ? `door${sl.day}` : sl.kind));
+  assert.deepEqual(kinds, ['title', 'numbers', 'door1', 'door2', 'door3', 'clock', 'words', 'coupons', 'form']);
+});
+
+test('rewindSlides leaves out slides it has nothing to say on', () => {
+  const doors = new Map([[1, { day: 1, text: 'x', coupon: '' }]]);
+  const kinds = rewindSlides({ doors, stats: rewindStats(doors) }).map((sl) => sl.kind);
+  assert.deepEqual(kinds, ['title', 'numbers', 'door', 'words', 'form']);
+});
+
+test('doorExcerpt keeps short notes whole and cuts long ones at a word', () => {
+  assert.equal(doorExcerpt('Short and sweet.'), 'Short and sweet.');
+  assert.equal(doorExcerpt('One.\n\nTwo.'), 'One. Two.');
+  const long = doorExcerpt('word '.repeat(80), 60);
+  assert.ok(long.length <= 61 && long.endsWith('…') && !long.includes('  '));
+  assert.equal(doorExcerpt(''), '');
+});
+
+test('cleanFeedback keeps only what the form can say', () => {
+  assert.deepEqual(cleanFeedback({ trees: 4.6, favourite: '12', cheese: 130, again: 'coupons', note: '  hi  ', extra: 1 }),
+    { trees: 5, favourite: 12, cheese: 100, again: 'coupons', note: 'hi' });
+  assert.deepEqual(cleanFeedback({ trees: -2, favourite: 40, cheese: 'x', again: 'nope', note: 5 }),
+    { trees: 0, favourite: null, cheese: 50, again: '', note: '' });
+  assert.equal(cleanFeedback({ note: 'x'.repeat(3000) }).note.length, 1000);
+  assert.ok(AGAIN_OPTIONS.some((o) => o.id === 'coupons'));
+});
+
+test('cheeseLabel has a name for every level', () => {
+  const labels = [0, 25, 50, 75, 100].map(cheeseLabel);
+  assert.equal(new Set(labels).size, 5);
+  assert.ok(labels.every((l) => typeof l === 'string' && l.length > 2));
+});
+
+test('cardCopy announces the rewind to her, and the review to him, when nothing else is news', () => {
+  const doors = new Map(Array.from({ length: 24 }, (_, i) => [i + 1, { text: 'x', openedAt: 1 }]));
+  const late = new Date('2026-12-31T03:00:00Z');
+  assert.equal(cardCopy({ now: late, doors, isAuthor: false, authorName: 'Gal' }), null);
+  const hers = cardCopy({ now: late, doors, isAuthor: false, authorName: 'Gal', rewind: 'ready' });
+  assert.equal(hers.rewind, true);
+  assert.equal(hers.mini, '▶');
+  assert.match(hers.line, /rewind/i);
+  const his = cardCopy({ now: late, doors, isAuthor: true, authorName: 'Gal', recipientName: 'Daum', rewind: 'reviewed' });
+  assert.equal(his.rewind, true);
+  assert.match(his.line, /Daum/);
+  // A door still waiting to be opened comes first.
+  doors.get(24).openedAt = null;
+  assert.equal(cardCopy({ now: late, doors, isAuthor: false, authorName: 'Gal', rewind: 'ready' }).day, 24);
 });
 
 console.log(`\n${passed} passed`);

@@ -51,7 +51,7 @@
 
     // Placeholder "photos": generated SVGs. Real photos never live in this repo.
     const pic = (a, b, emoji) => 'data:image/svg+xml,' + encodeURIComponent(
-      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 500"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">` +
+      `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="500" viewBox="0 0 400 500"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">` +
       `<stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs>` +
       `<rect width="400" height="500" fill="url(#g)"/><text x="200" y="290" font-size="150" text-anchor="middle">${emoji}</text></svg>`);
     const P = [pic('#ffd9a8', '#ff9e8a', '🌅'), pic('#bfe9ff', '#8fb8ff', '🏔️'), pic('#ffe38a', '#ffb86b', '🍜'),
@@ -97,6 +97,37 @@
       };
       store = memoryStore({ seed });
       day = 24;
+    }
+
+    // Rehearse the year-end rewind: advent-live.html?rewind
+    // All 24 doors written, opened at different times, some with coupons, and
+    // the date moved to Dec 31. Add =reviewed to start with a review from her.
+    if (new URLSearchParams(location.search).has('rewind')) {
+      const hues = [18, 205, 44, 150, 280, 340, 95, 230];
+      const emoji = ['🌅', '🏔️', '🍜', '🌿', '🎡', '🤳', '❄️', '🎸', '🍵', '🚲', '🌊', '🐈'];
+      const notes = [
+        'Sample note. I am sorry about the thing, and thank you for the other thing ❤️',
+        'A longer sample note, to see how a door with a lot to say sits on its slide. It goes on for a while, then a while longer, and I promise it stops before the end of the screen. Probably. Thank you for reading this far.',
+        'Short one.',
+        'I’ll do better at sample notes next year. Sorry! 💜',
+      ];
+      const coupons = { 4: 'Sample coupon: lamb chops', 6: 'Another try at the hike', 11: 'One free pass', 13: 'A very long sample coupon that needs two lines to say what it is for', 19: 'Breakfast, somewhere nice' };
+      const seed = {};
+      for (let n = 1; n <= 24; n++) {
+        const h = hues[n % hues.length];
+        const img = pic(`hsl(${h} 85% 82%)`, `hsl(${(h + 40) % 360} 75% 66%)`, emoji[n % emoji.length]);
+        const openedAt = unlockDate(n).getTime() + (8 + ((n * 7) % 11)) * 3600000 + n * 97000;
+        seed[n] = {
+          text: notes[n % notes.length], caption: n % 5 === 0 ? 'sample caption' : '', coupon: coupons[n] || '',
+          thumb: img, photo: img, openedAt, redeemedAt: coupons[n] && n !== 19 ? openedAt + 60000 : null,
+        };
+      }
+      seed[24] = { ...seed[24], thumb: '', photo: '', text: 'Dear you,\n\nA sample letter for the last door.\n\nYours.' };
+      store = memoryStore({ seed });
+      if (new URLSearchParams(location.search).get('rewind') === 'reviewed') {
+        await store.saveFeedback({ trees: 5, favourite: 13, cheese: 85, again: 'coupons', note: 'Sample review: more coupons next year please. Also the wheel of life was a lot.' });
+      }
+      day = 31;
     }
 
     const from = new URLSearchParams(location.search).get('from');
@@ -145,7 +176,7 @@
       mount();
     });
     document.getElementById('dn').onclick = () => { day = Math.max(1, day - 1); mount(); };
-    document.getElementById('up').onclick = () => { day = Math.min(24, day + 1); mount(); };
+    document.getElementById('up').onclick = () => { day = Math.min(31, day + 1); mount(); };
     mount();
   </script>
 </body>

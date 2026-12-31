@@ -84,4 +84,16 @@ await test('a door without a collage has none, and missing photos are skipped', 
   assert.deepEqual(await s.loadCollage(24, 3), ['p1']);
 });
 
+await test('there is no review until she writes one, and a new one replaces the old', async () => {
+  const s = memoryStore();
+  assert.equal(await s.loadFeedback(), null);
+  await s.saveFeedback({ trees: 5, favourite: 13, cheese: 80, again: 'yes', note: ' more coupons ', junk: true });
+  const first = await s.loadFeedback();
+  assert.deepEqual({ ...first, at: 0 }, { trees: 5, favourite: 13, cheese: 80, again: 'yes', note: 'more coupons', at: 0 });
+  assert.ok(first.at > 0);
+  await s.saveFeedback({ trees: 4 });
+  assert.equal((await s.loadFeedback()).trees, 4);
+  assert.equal((await s.loadFeedback()).favourite, null);
+});
+
 console.log(`\n${passed} passed`);

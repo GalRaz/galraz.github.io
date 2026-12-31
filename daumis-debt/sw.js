@@ -4,7 +4,7 @@
 // Production hosts are completely unaffected.
 const IS_LOCAL_DEV = ['localhost', '127.0.0.1'].includes(self.location.hostname);
 
-const CACHE_NAME = 'daumis-debt-v62';
+const CACHE_NAME = 'daumis-debt-v63';
 const ASSETS = [
   '/daumis-debt/',
   '/daumis-debt/index.html',
@@ -19,6 +19,7 @@ const ASSETS = [
   '/daumis-debt/js/advent.js',
   '/daumis-debt/js/advent-logic.js',
   '/daumis-debt/js/advent-store.js',
+  '/daumis-debt/js/advent-rewind.js',
   '/daumis-debt/js/games/coin-flip.js',
   '/daumis-debt/js/games/wheel.js',
   '/daumis-debt/js/games/rps.js',

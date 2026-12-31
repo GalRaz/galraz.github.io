@@ -85,5 +85,17 @@ service cloud.firestore {
         allow get: if isAllowedUser() && adventDoorUnlocked(doorId);
       }
     }
+
+    // Her review of the calendar, written from the form at the end of the
+    // rewind: one document per year. She writes it, both may read it.
+    match /adventFeedback/{year} {
+      allow get: if isAllowedUser();
+      allow create, update: if isAllowedUser()
+                            && !isAdventAuthor()
+                            && year == '2026'
+                            && request.resource.data.keys().hasOnly(['trees', 'favourite', 'cheese', 'again', 'note', 'at'])
+                            && request.resource.data.note is string
+                            && request.resource.data.note.size() <= 1000;
+    }
   }
 }

@@ -8,6 +8,7 @@
 //   saveDoor(day, { text, caption, coupon, thumb?, photo? })
 //   markOpened(day) / markRedeemed(day)
 //   saveCollage(day, photos) / loadCollage(day, count)   (the finale's photo wall)
+//   saveFeedback(fields) / loadFeedback()                (her review, after the rewind)
 //
 // door = { day, text, caption, coupon, thumb, openedAt, redeemedAt, collage }
 // `collage` is how many collage photos the door has (0 for nearly all doors).
@@ -16,8 +17,12 @@
 // advent/{id}/photo/full so the grid only downloads small thumbnails. Collage
 // photos sit beside it as advent/{id}/photo/c01, c02, … — the recipient can
 // only fetch documents by id, which is why the door carries the count.
+// Her review of the whole thing is one document, adventFeedback/{year}: she
+// writes it, both can read it.
 
-import { doorId, unlockDate, unlockedCount, collageId } from './advent-logic.js';
+import {
+  doorId, unlockDate, unlockedCount, collageId, cleanFeedback, toMillis, ADVENT_YEAR,
+} from './advent-logic.js';
 
 function toDoor(day, data) {
   return {
@@ -37,6 +42,7 @@ export function firestoreStore(db, { isAuthor }) {
   const fs = () => globalThis.firebase.firestore;
   const doorRef = (day) => db.collection('advent').doc(doorId(day));
   const photoRef = (day) => doorRef(day).collection('photo').doc('full');
+  const feedbackRef = () => db.collection('adventFeedback').doc(String(ADVENT_YEAR));
 
   return {
     async loadDoors(now) {
@@ -116,6 +122,19 @@ export function firestoreStore(db, { isAuthor }) {
       )));
       return docs.filter((d) => d && d.exists && d.data().data).map((d) => d.data().data);
     },
+
+    saveFeedback(fields) {
+      return feedbackRef().set({ ...cleanFeedback(fields), at: fs().FieldValue.serverTimestamp() });
+    },
+
+    /** Her review, or null if she hasn't written one. `at` is in milliseconds. */
+    async loadFeedback() {
+      const doc = await feedbackRef().get();
+      if (!doc.exists) return null;
+      const data = doc.data();
+      // A just-written server timestamp reads back as null until it lands.
+      return { ...cleanFeedback(data), at: toMillis(data.at) || Date.now() };
+    },
   };
 }
 
@@ -124,6 +143,7 @@ export function memoryStore({ seed = {} } = {}) {
   const doors = new Map();
   const photos = new Map();
   const collages = new Map();
+  let feedback = null;
   for (const [key, value] of Object.entries(seed)) {
     const day = Number(key);
     const { photo, collagePhotos, ...rest } = value;
@@ -168,6 +188,14 @@ export function memoryStore({ seed = {} } = {}) {
 
     async loadCollage(day, count) {
       return (collages.get(day) || []).slice(0, count);
+    },
+
+    async saveFeedback(fields) {
+      feedback = { ...cleanFeedback(fields), at: Date.now() };
+    },
+
+    async loadFeedback() {
+      return feedback ? { ...feedback } : null;
     },
   };
 }

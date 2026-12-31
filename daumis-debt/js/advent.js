@@ -10,11 +10,17 @@ import {
   SLOTS, MAX_PHOTO_CHARS, unlockedCount, doorState, cardCopy, fitWithin, escapeHtml,
   entryVisible, applyLocalStamps, needsReload, PATIENCE, nextPatience,
   PHOTO_ATTEMPTS, THUMB_EDGE, FINALE_DAY, letterParagraphs, collageRows,
-  DRIFT_SPEED, wrapOffset, driftStep, spiralPath, LIFE_PROLOGUE, LIFE_WHEEL, LIFE_LAPS,
+  DRIFT_SPEED, wrapOffset, driftStep, spiralPath, LIFE_PROLOGUE, LIFE_WHEEL, LIFE_LAPS, rewindVisible,
 } from './advent-logic.js';
 
 const SAVE_TIMEOUT_MS = 20000;
 const DRAFT_KEY = (day) => `daumis-debt-advent-draft-${day}`;
+// The rewind is news until she has watched it; her review is news to him until
+// he has read it. Remembered per device.
+const REWIND_SEEN_KEY = 'daumis-debt-advent-rewind-seen';
+const REVIEW_SEEN_KEY = 'daumis-debt-advent-review-seen';
+const remembered = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
+const remember = (key, value) => { try { localStorage.setItem(key, String(value)); } catch { /* private mode */ } };
 
 function decodeImage(file) {
   const viaImg = () => new Promise((resolve, reject) => {
@@ -182,6 +188,8 @@ export function createAdvent({
   let patience = -1; // index of the last "be patient" line shown
   let lastPeek = 0;
   let finale = false; // the door-24 ripple is playing: leave the grid alone
+  let feedback = null; // her review of the calendar, once she has written one
+  let rewinding = false;
 
   screen.classList.add('adv-screen');
   screen.innerHTML = `
@@ -190,6 +198,7 @@ export function createAdvent({
       <h2 class="adv-title">Advent</h2>
     </div>
     <p class="adv-intro"></p>
+    <div class="adv-rw-slot"></div>
     <div class="adv-lights" aria-hidden="true"></div>
     <div class="adv-grid"></div>
     <p class="adv-foot"></p>
@@ -219,6 +228,55 @@ export function createAdvent({
     failed = res.failed || new Set();
     loadedCount = unlockedCount(at);
     loaded = true;
+    // Her review rides along once the rewind exists. Never worth waiting for.
+    if (rewindVisible({ now: at, doors }) && typeof store.loadFeedback === 'function') {
+      store.loadFeedback().then((f) => {
+        feedback = f;
+        renderCard();
+        renderRewindCta();
+      }).catch(() => {});
+    }
+  }
+
+  // ---------- the rewind ----------
+
+  /** What the dashboard card may announce about the rewind: 'ready' | 'reviewed' | null. */
+  function rewindNews() {
+    if (!rewindVisible({ now: now(), doors })) return null;
+    if (isAuthor) return feedback && feedback.at > Number(remembered(REVIEW_SEEN_KEY) || 0) ? 'reviewed' : null;
+    return remembered(REWIND_SEEN_KEY) ? null : 'ready';
+  }
+
+  function renderRewindCta() {
+    const slot = $('.adv-rw-slot');
+    if (!rewindVisible({ now: now(), doors })) { slot.innerHTML = ''; return; }
+    const sub = isAuthor
+      ? (feedback ? `${recipientName}’s review is at the end ★` : `What ${recipientName} sees, review form and all`)
+      : 'All 24 doors in two minutes';
+    slot.innerHTML = `
+      <button type="button" class="adv-rw-cta">
+        <span class="adv-rw-cta-play" aria-hidden="true">▶</span>
+        <span><b>Play the rewind</b><small>${escapeHtml(sub)}</small></span>
+      </button>`;
+    slot.firstElementChild.onclick = () => playRewind();
+  }
+
+  async function playRewind() {
+    if (rewinding || !rewindVisible({ now: now(), doors })) return;
+    rewinding = true;
+    try {
+      const { openRewind } = await import('./advent-rewind.js');
+      openRewind({
+        host: screen, doors, store, isAuthor, authorName, recipientName, feedback,
+        onSeen: () => remember(isAuthor ? REVIEW_SEEN_KEY : REWIND_SEEN_KEY, isAuthor ? (feedback ? feedback.at : 0) : 1),
+        onFeedback: (f) => { feedback = f; },
+        onClose: () => { rewinding = false; renderCard(); renderRewindCta(); },
+      });
+    } catch (err) {
+      rewinding = false;
+      console.warn('Advent: could not open the rewind', err);
+      toast('Couldn’t load the rewind — check your connection');
+    }
   }
 
   function stamp(day, key) {
@@ -253,7 +311,7 @@ export function createAdvent({
     const nothingReadable = !isAuthor && count > 0
       && Array.from({ length: count }, (_, i) => i + 1).every((d) => blocked.has(d));
     const visible = loaded && !nothingReadable && entryVisible({ now: now(), isAuthor });
-    const c = visible ? cardCopy({ now: now(), doors, isAuthor, authorName, blocked }) : null;
+    const c = visible ? cardCopy({ now: now(), doors, isAuthor, authorName, recipientName, blocked, rewind: rewindNews() }) : null;
 
     if (entryBtn) {
       entryBtn.classList.toggle('hidden', !visible);
@@ -265,7 +323,7 @@ export function createAdvent({
     card.classList.remove('hidden');
     card.innerHTML = `
       <button type="button" class="adv-card">
-        <span class="adv-mini ${c.ready ? 'is-ready' : ''}">${c.day}</span>
+        <span class="adv-mini ${c.ready ? 'is-ready' : ''}">${escapeHtml(c.mini || c.day)}</span>
         <span class="adv-copy">
           <span class="adv-eyebrow">Advent calendar</span>
           <span class="adv-line">${escapeHtml(c.line)}</span>
@@ -274,7 +332,10 @@ export function createAdvent({
         <span class="adv-go">${escapeHtml(c.cta)}</span>
       </button>`;
     // The author's card points at the door that needs writing: go straight there.
-    card.firstElementChild.onclick = () => open(isAuthor ? c.day : undefined);
+    card.firstElementChild.onclick = () => {
+      if (c.rewind) { open(); playRewind(); return; }
+      open(isAuthor ? c.day : undefined);
+    };
   }
 
   // ---------- grid ----------
@@ -329,6 +390,7 @@ export function createAdvent({
       html += `<button type="button" class="${cls}" ${at} data-day="${day}" aria-label="${label}">${inner}</button>`;
     }
     grid.innerHTML = html;
+    renderRewindCta();
   }
 
   // ---------- overlay ----------

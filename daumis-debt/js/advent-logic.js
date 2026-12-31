@@ -20,8 +20,11 @@ export const PHOTO_ATTEMPTS = [
 export const THUMB_EDGE = 480;
 
 const DAY_MS = 86400000;
-// The dashboard card disappears after Jan 6; the calendar stays in Settings.
-const CARD_HIDE_AT = Date.UTC(ADVENT_YEAR + 1, 0, 7) - UNLOCK_OFFSET_HOURS * 3600000;
+// The dashboard card and header button go away at the end of January (the
+// rewind and its review form live behind them); the calendar stays in Settings.
+const CARD_HIDE_AT = Date.UTC(ADVENT_YEAR + 1, 1, 1) - UNLOCK_OFFSET_HOURS * 3600000;
+// The rewind — the year-end look back over all the doors — opens on Christmas Day.
+const REWIND_FROM = Date.UTC(ADVENT_YEAR, 11, 25) - UNLOCK_OFFSET_HOURS * 3600000;
 
 // The calendar face: [day, column, row, width, height, shape].
 // Fixed layout on a 4x8 grid, numbers shuffled like a paper calendar.
@@ -117,7 +120,7 @@ export function entryVisible({ now, isAuthor }) {
  * `doors` is a Map<day, door>. `blocked` holds days whose read was refused or
  * failed; we know nothing about those, so they are never announced.
  */
-export function cardCopy({ now, doors, isAuthor, authorName, blocked = new Set() }) {
+export function cardCopy({ now, doors, isAuthor, authorName, recipientName, blocked = new Set(), rewind = null }) {
   if (!entryVisible({ now, isAuthor })) return null;
   const count = unlockedCount(now);
   const name = authorName || 'Your person';
@@ -130,6 +133,9 @@ export function cardCopy({ now, doors, isAuthor, authorName, blocked = new Set()
       if (hasContent(door) && !door.openedAt) {
         return { day: d, line: `Door ${d} is waiting for you`, sub: `A little something from ${name}`, cta: 'Open', ready: true };
       }
+    }
+    if (rewind === 'ready') {
+      return { day: 24, mini: '▶', rewind: true, line: 'Your advent rewind is ready', sub: 'All 24 doors in two minutes, and one tiny form', cta: 'Watch', ready: true };
     }
     return null;
   }
@@ -146,6 +152,9 @@ export function cardCopy({ now, doors, isAuthor, authorName, blocked = new Set()
   if (count < 24 && !hasContent(doors.get(count + 1))) {
     const status = today.openedAt ? `Door ${count} was opened ✓` : `Door ${count} is live · not opened yet`;
     return { day: count + 1, line: 'Tomorrow’s door is empty', sub: status, cta: 'Write', ready: false };
+  }
+  if (rewind === 'reviewed') {
+    return { day: 24, mini: '★', rewind: true, line: `${recipientName || 'She'} reviewed your calendar`, sub: 'It’s at the end of the rewind', cta: 'Read', ready: true };
   }
   return null;
 }
@@ -258,6 +267,110 @@ export function spiralPath(dx, dy, steps = 24, turns = 1.35) {
       scale: 1 - 0.85 * t, turn: 400 * t, opacity: t < 0.8 ? 1 : (1 - t) / 0.2,
     };
   });
+}
+
+// ---------- the rewind: a year-end look back over all the doors ----------
+
+/** Milliseconds from a number, a Date or a Firestore timestamp; 0 for nothing. */
+export function toMillis(v) {
+  if (!v) return 0;
+  if (typeof v === 'number') return v;
+  if (typeof v.toMillis === 'function') return v.toMillis();
+  if (typeof v.getTime === 'function') return v.getTime();
+  if (typeof v.seconds === 'number') return v.seconds * 1000 + (v.nanoseconds || 0) / 1e6;
+  return 0;
+}
+
+/** The rewind exists from Christmas Day until the calendar's entry goes away. */
+export function rewindVisible({ now, doors }) {
+  const t = now.getTime();
+  if (t < REWIND_FROM || t >= CARD_HIDE_AT) return false;
+  return [...doors.values()].some(hasContent);
+}
+
+const count = (text, re) => (text.match(re) || []).length;
+const clock = (minutes) => `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(Math.floor(minutes % 60)).padStart(2, '0')}`;
+
+/**
+ * The numbers the rewind shows off. Opening times are read on the calendar's
+ * own clock (UTC+9): how far into its day each door was opened.
+ */
+export function rewindStats(doors) {
+  const written = [...doors.values()].filter(hasContent).sort((a, b) => a.day - b.day);
+  const all = written.map((d) => d.text).join('\n');
+  const opened = written
+    .map((d) => ({ day: d.day, minutes: (toMillis(d.openedAt) - unlockDate(d.day).getTime()) / 60000 }))
+    // Stamps from this device, or from a wrong clock, can sit outside the day.
+    .filter((o) => o.minutes >= 0 && o.minutes < 24 * 60 * 40)
+    .sort((a, b) => a.minutes - b.minutes);
+  const sameDay = opened.map((o) => o.minutes % (24 * 60)).sort((a, b) => a - b);
+  const pick = (o) => (o ? { day: o.day, clock: clock(o.minutes % (24 * 60)) } : null);
+  const byClock = [...opened].sort((a, b) => (a.minutes % 1440) - (b.minutes % 1440));
+  return {
+    doors: written.length,
+    words: written.reduce((n, d) => n + d.text.trim().split(/\s+/).filter(Boolean).length, 0),
+    hearts: count(all, /[\u2764\u{1F49C}\u{1F495}\u{1F496}\u{1F497}\u{1F498}\u{1F499}\u{1F49A}\u{1F49B}\u{1F49E}]/gu),
+    sorries: count(all, /\bsorry\b/gi),
+    thanks: count(all, /\bthank/gi),
+    promises: count(all, /\bpromise|\bI['’]ll\b/gi),
+    coupons: written.filter((d) => d.coupon).map((d) => ({ day: d.day, coupon: d.coupon, redeemed: !!d.redeemedAt })),
+    fastest: pick(byClock[0]),
+    slowest: byClock.length > 1 ? pick(byClock[byClock.length - 1]) : null,
+    usual: sameDay.length ? clock((sameDay[Math.floor((sameDay.length - 1) / 2)] + sameDay[Math.ceil((sameDay.length - 1) / 2)]) / 2) : null,
+  };
+}
+
+/** The rewind, slide by slide. Slides with nothing to say are left out. */
+export function rewindSlides({ doors, stats }) {
+  const written = [...doors.values()].filter(hasContent).sort((a, b) => a.day - b.day);
+  return [
+    { kind: 'title' },
+    { kind: 'numbers' },
+    ...written.map((d) => ({ kind: 'door', day: d.day })),
+    ...(stats.fastest ? [{ kind: 'clock' }] : []),
+    { kind: 'words' },
+    ...(stats.coupons.length ? [{ kind: 'coupons' }] : []),
+    { kind: 'form' },
+  ];
+}
+
+/** A door's note, flattened and cut to fit on its rewind slide. */
+export function doorExcerpt(text, max = 170) {
+  const flat = String(text || '').replace(/\s+/g, ' ').trim();
+  if (flat.length <= max) return flat;
+  return `${flat.slice(0, max + 1).replace(/\s+\S*$/, '')}…`;
+}
+
+// The review form at the end of the rewind.
+export const AGAIN_OPTIONS = [
+  { id: 'yes', label: 'Yes!!' },
+  { id: 'coupons', label: 'Yes, with more coupons' },
+  { id: 'swap', label: 'Only if I make yours' },
+];
+export const FEEDBACK_NOTE_MAX = 1000;
+
+/** How cheesy it was, 0–100, in words. */
+export function cheeseLabel(v) {
+  if (v < 20) return 'Barely any. Tasteful.';
+  if (v < 40) return 'A light sprinkle';
+  if (v < 60) return 'Properly cheesy';
+  if (v < 80) return 'Raclette levels';
+  return 'Full fondue 🫕';
+}
+
+/** Whatever came out of the form, reduced to the fields a review has. */
+export function cleanFeedback(input = {}) {
+  const num = (v) => (Number.isFinite(Number(v)) && v !== '' && v != null ? Number(v) : NaN);
+  const trees = Math.round(num(input.trees));
+  const favourite = Math.round(num(input.favourite));
+  const cheese = num(input.cheese);
+  return {
+    trees: trees >= 1 ? Math.min(5, trees) : 0,
+    favourite: favourite >= 1 && favourite <= 24 ? favourite : null,
+    cheese: Number.isNaN(cheese) ? 50 : Math.max(0, Math.min(100, Math.round(cheese))),
+    again: AGAIN_OPTIONS.some((o) => o.id === input.again) ? input.again : '',
+    note: typeof input.note === 'string' ? input.note.trim().slice(0, FEEDBACK_NOTE_MAX) : '',
+  };
 }
 
 /** Scale (w, h) so the long edge is at most `max`. Never upscales. */
